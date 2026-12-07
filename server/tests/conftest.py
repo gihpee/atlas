@@ -1,0 +1,75 @@
+"""Тесты идут против настоящего Postgres.
+
+`ATLAS_TEST_DATABASE_URL` указывает на базу, из которой создаётся отдельная база на прогон;
+по умолчанию — Postgres из `compose.yaml` в корне репозитория.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import secrets
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+
+import asyncpg
+import pytest
+import uvicorn
+
+from atlas.app import create_app
+from atlas.config import Settings
+from atlas.db import create_pool, migrate
+
+ADMIN_URL = os.environ.get("ATLAS_TEST_DATABASE_URL", "postgresql://atlas:atlas@127.0.0.1:55432/atlas")
+
+
+@pytest.fixture(scope="session")
+async def database_url() -> AsyncIterator[str]:
+    name = f"atlas_test_{secrets.token_hex(4)}"
+    admin = await asyncpg.connect(ADMIN_URL)
+    await admin.execute(f'CREATE DATABASE "{name}"')
+    try:
+        yield ADMIN_URL.rsplit("/", 1)[0] + "/" + name
+    finally:
+        await admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+        await admin.close()
+
+
+@pytest.fixture(scope="session")
+async def pool(database_url: str) -> AsyncIterator[asyncpg.Pool]:
+    pool = await create_pool(database_url)
+    await migrate(pool)
+    yield pool
+    await pool.close()
+
+
+@pytest.fixture(autouse=True)
+async def clean(pool: asyncpg.Pool) -> AsyncIterator[None]:
+    yield
+    tables = await pool.fetch(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'"
+    )
+    if tables:
+        names = ", ".join(f'"{row["tablename"]}"' for row in tables)
+        await pool.execute(f"TRUNCATE {names} RESTART IDENTITY CASCADE")
+
+
+@dataclass(frozen=True)
+class RunningServer:
+    url: str
+
+
+@pytest.fixture(scope="session")
+async def server(database_url: str) -> AsyncIterator[RunningServer]:
+    """Сервис на случайном порту, в том же цикле событий, что и тесты."""
+    app = create_app(Settings(database_url=database_url))
+    instance = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
+    task = asyncio.create_task(instance.serve())
+    while not instance.started:
+        if task.done():
+            task.result()
+        await asyncio.sleep(0.01)
+    port = instance.servers[0].sockets[0].getsockname()[1]
+    yield RunningServer(url=f"http://127.0.0.1:{port}")
+    instance.should_exit = True
+    await task

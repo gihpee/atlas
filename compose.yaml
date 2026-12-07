@@ -1,0 +1,21 @@
+# Окружение разработки: только Postgres.
+# Порт 55432, чтобы не пересекаться с Postgres других проектов на той же машине.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: atlas
+      POSTGRES_DB: atlas
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - atlas-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  atlas-pg:
