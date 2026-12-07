@@ -72,19 +72,22 @@ cd server && uv run atlas openapi > ../web/src/api/openapi.json && cd ../web && 
 
 ## Подключение Claude Code
 
-`.mcp.json` в корне проекта, ключ — в переменной окружения `ATLAS_KEY`:
+Плагин `atlas` из этого репозитория подключает MCP-сервер Atlas и даёт скиллы ролей:
+`/atlas:coordinator LF`, `/atlas:executor LF-42`, `/atlas:reviewer LF-42`.
 
-```json
-{
-  "mcpServers": {
-    "atlas": {
-      "type": "http",
-      "url": "http://127.0.0.1:8000/mcp",
-      "headers": { "Authorization": "Bearer ${ATLAS_KEY}" }
-    }
-  }
-}
 ```
+/plugin install atlas --marketplace gihpee/atlas
+```
+
+На Claude Code старше 2.1.275 — в два шага: `/plugin marketplace add gihpee/atlas`, затем `/plugin install atlas@atlas`.
+При включении плагин спрашивает адрес Atlas без `/mcp` (например `https://atlas.example.com`) и ключ доступа
+из `atlas add-human`; ключ помечен секретным (`sensitive`) и в файлы проекта не попадает.
+
+Проверить плагин из рабочей копии, не устанавливая: `claude --plugin-dir ./plugin`.
+Проверка манифестов: `claude plugin validate ./plugin` и `claude plugin validate .`.
+
+Исполнителя координатор запускает отдельной сессией в том же репозитории с первым сообщением
+`Ты исполнитель задачи LF-42 в Atlas. Начни с /atlas:executor LF-42.` — бриф сессия берёт из Atlas.
 
 ## GitHub
 

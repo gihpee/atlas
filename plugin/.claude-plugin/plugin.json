@@ -1,0 +1,29 @@
+{
+  "name": "atlas",
+  "version": "0.1.0",
+  "description": "Подключение к Atlas и инструкции для координатора, исполнителя и проверяющего",
+  "author": { "name": "gihpee" },
+  "repository": "https://github.com/gihpee/atlas",
+  "userConfig": {
+    "url": {
+      "type": "string",
+      "title": "Адрес Atlas",
+      "description": "Адрес сервиса без /mcp, например https://atlas.example.com или http://127.0.0.1:8000",
+      "required": true
+    },
+    "key": {
+      "type": "string",
+      "title": "Ключ доступа Atlas",
+      "description": "Ключ, который выдаёт команда atlas add-human",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "atlas": {
+      "type": "http",
+      "url": "${user_config.url}/mcp",
+      "headers": { "Authorization": "Bearer ${user_config.key}" }
+    }
+  }
+}
