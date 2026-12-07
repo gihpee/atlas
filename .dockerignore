@@ -1,0 +1,11 @@
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+web/dist
+web/test-results
+web/playwright-report
+web/e2e/.key
+.git
+.env
+deploy/.env

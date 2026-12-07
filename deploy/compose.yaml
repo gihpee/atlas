@@ -1,0 +1,95 @@
+# Рабочий экземпляр: сервис, Postgres, caddy и ежесуточные копии базы.
+# Запуск на сервере из корня репозитория:
+#   docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD}
+      POSTGRES_DB: atlas
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  atlas:
+    build:
+      context: ..
+      target: atlas
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ATLAS_DATABASE_URL: postgresql://atlas:${POSTGRES_PASSWORD}@postgres:5432/atlas
+      ATLAS_ALLOWED_HOSTS: ${ATLAS_DOMAIN:?ATLAS_DOMAIN}
+      ATLAS_ALLOWED_ORIGINS: https://${ATLAS_DOMAIN}
+      ATLAS_GITHUB_WEBHOOK_SECRET: ${ATLAS_GITHUB_WEBHOOK_SECRET:-}
+      ATLAS_GITHUB_TOKENS: ${ATLAS_GITHUB_TOKENS:-}
+    logging: *logging
+
+  web:
+    build:
+      context: ..
+      target: web
+    restart: unless-stopped
+    depends_on:
+      - atlas
+    environment:
+      ATLAS_DOMAIN: ${ATLAS_DOMAIN}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    logging: *logging
+
+  backup:
+    build:
+      context: ..
+      target: backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: atlas
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: atlas
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_AT: ${BACKUP_AT:-03:30}
+      # Куда копировать вне сервера: remote:path в rclone, настройка — переменными RCLONE_CONFIG_*.
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG_REMOTE_TYPE: ${RCLONE_CONFIG_REMOTE_TYPE:-}
+      RCLONE_CONFIG_REMOTE_PROVIDER: ${RCLONE_CONFIG_REMOTE_PROVIDER:-}
+      RCLONE_CONFIG_REMOTE_ENDPOINT: ${RCLONE_CONFIG_REMOTE_ENDPOINT:-}
+      RCLONE_CONFIG_REMOTE_ACCESS_KEY_ID: ${RCLONE_CONFIG_REMOTE_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_REMOTE_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_REMOTE_SECRET_ACCESS_KEY:-}
+      RCLONE_CONFIG_REMOTE_HOST: ${RCLONE_CONFIG_REMOTE_HOST:-}
+      RCLONE_CONFIG_REMOTE_USER: ${RCLONE_CONFIG_REMOTE_USER:-}
+      RCLONE_CONFIG_REMOTE_KEY_FILE: ${RCLONE_CONFIG_REMOTE_KEY_FILE:-}
+    volumes:
+      - backups:/backups
+    logging: *logging
+
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:
+  backups:

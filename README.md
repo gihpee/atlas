@@ -99,3 +99,35 @@ cd server && uv run atlas openapi > ../web/src/api/openapi.json && cd ../web && 
 
 Вебхук: адрес `https://<сервис>/api/github/webhook`, тип `application/json`, событие push, секрет из `ATLAS_GITHUB_WEBHOOK_SECRET`.
 Для организации — один вебхук в настройках организации, для личного аккаунта — вебхук в каждом репозитории.
+
+## Размещение
+
+На сервере нужны Docker с Compose и DNS-запись домена на этот сервер; порты 80 и 443 открыты.
+Caddy сам получает сертификат TLS, отдаёт интерфейс и передаёт сервису `/api` и `/mcp`.
+
+```bash
+cp deploy/.env.example deploy/.env
+```
+
+В `deploy/.env` — домен, пароль Postgres, ключи GitHub и место для копий базы. Затем:
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build
+```
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env exec atlas atlas add-human <имя>
+```
+
+Копия базы делается каждый день в `BACKUP_AT` (UTC) в том `backups` и, если задан `BACKUP_REMOTE`, через rclone в S3 или на другой сервер.
+Копия сейчас и проверка восстановления из последней копии во временную базу:
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env exec backup backup.sh
+```
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env exec backup restore-check.sh
+```
+
+Доступность проверяется внешним мониторингом по `https://<домен>/api/health`; журналы — `docker compose logs`, по 5 файлов до 20 МБ на контейнер.
