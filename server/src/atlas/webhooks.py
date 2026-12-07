@@ -28,7 +28,7 @@ def signature(secret: str, body: bytes) -> str:
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
-@router.post("/api/github/webhook")
+@router.post("/api/github/webhook", include_in_schema=False)
 async def github_webhook(request: Request) -> JSONResponse:
     secret = request.app.state.settings.github_webhook_secret
     if not secret:

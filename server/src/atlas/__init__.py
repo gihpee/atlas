@@ -38,6 +38,8 @@ def main() -> None:
     add_area.add_argument("paths", nargs="+", help="пути в репозитории, например orchestrator/**")
     add_area.add_argument("--repo")
 
+    commands.add_parser("openapi", help="напечатать схему OpenAPI интерфейса")
+
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from atlas.core.errors import AtlasError
@@ -65,8 +67,23 @@ def _run(args: argparse.Namespace) -> None:
         print(asyncio.run(_with_pool(_add_project, args.key, args.name)))
     elif args.command == "add-repo":
         print(asyncio.run(_with_pool(_add_repo, args.project, args.name, args.url, args.branch)))
+    elif args.command == "openapi":
+        import sys
+
+        sys.stdout.write(openapi_json())
     elif args.command == "add-area":
         print(asyncio.run(_with_pool(_add_area, args.project, args.name, args.repo, args.paths)))
+
+
+def openapi_json() -> str:
+    """Схема API интерфейса; из неё генерируются типы TypeScript в web/."""
+    import json
+
+    from atlas.app import create_app
+    from atlas.config import Settings
+
+    schema = create_app(Settings(database_url="postgresql://unused")).openapi()
+    return json.dumps(schema, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
 async def _with_pool(function: Callable[..., Awaitable[Any]], *args: Any) -> Any:

@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.routing import Route
 
+from atlas.api import install as install_api
 from atlas.config import Settings
 from atlas.db import create_pool, migrate
 from atlas.github import GitHub, GitHubAPI
@@ -40,9 +41,12 @@ def create_app(settings: Settings | None = None, github: GitHub | None = None) -
                 await api.aclose()
             await pool.close()
 
-    app = FastAPI(title="Atlas", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="Atlas", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url="/api/openapi.json"
+    )
     app.state.settings = settings
     app.include_router(webhooks)
+    install_api(app)
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:

@@ -76,7 +76,7 @@ def github(session_github: FakeGitHub) -> FakeGitHub:
 @pytest.fixture(scope="session")
 async def server(database_url: str, session_github: FakeGitHub) -> AsyncIterator[RunningServer]:
     """Сервис на случайном порту, в том же цикле событий, что и тесты."""
-    settings = Settings(database_url=database_url, github_webhook_secret=WEBHOOK_SECRET)
+    settings = Settings(database_url=database_url, github_webhook_secret=WEBHOOK_SECRET, cookie_secure=False)
     app = create_app(settings, github=session_github)
     instance = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
     task = asyncio.create_task(instance.serve())

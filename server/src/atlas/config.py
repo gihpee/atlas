@@ -22,6 +22,8 @@ class Settings:
     github_tokens: dict[str, str] = field(default_factory=dict)
     github_webhook_secret: str | None = None
     github_api: str = "https://api.github.com"
+    # Cookie интерфейса только по HTTPS; для localhost браузеры делают исключение.
+    cookie_secure: bool = True
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -37,6 +39,7 @@ class Settings:
             github_tokens=_pairs(os.environ.get("ATLAS_GITHUB_TOKENS")),
             github_webhook_secret=os.environ.get("ATLAS_GITHUB_WEBHOOK_SECRET") or None,
             github_api=os.environ.get("ATLAS_GITHUB_API") or defaults.github_api,
+            cookie_secure=os.environ.get("ATLAS_COOKIE_SECURE", "1") != "0",
         )
 
 
