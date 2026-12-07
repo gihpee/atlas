@@ -57,6 +57,19 @@ cd server && uv run atlas add-area LF orchestrator 'orchestrator/**' --repo loom
 cd web && npm run dev
 ```
 
+Тест Playwright: поднимает сервис на отдельной базе с пройденным циклом задачи и Vite.
+`PLAYWRIGHT_CHROMIUM` — путь к уже установленному Chromium, если не хочется скачивать сборку под версию Playwright.
+
+```bash
+cd web && npm run e2e
+```
+
+После изменения API схема и типы интерфейса обновляются так:
+
+```bash
+cd server && uv run atlas openapi > ../web/src/api/openapi.json && cd ../web && npm run gen:api
+```
+
 ## Подключение Claude Code
 
 `.mcp.json` в корне проекта, ключ — в переменной окружения `ATLAS_KEY`:
