@@ -73,3 +73,10 @@ async def server(database_url: str) -> AsyncIterator[RunningServer]:
     yield RunningServer(url=f"http://127.0.0.1:{port}")
     instance.should_exit = True
     await task
+
+
+@pytest.fixture
+async def world(pool: asyncpg.Pool):
+    from .core_fixtures import make_world
+
+    return await make_world(pool)
