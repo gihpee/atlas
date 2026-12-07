@@ -3,17 +3,13 @@ from __future__ import annotations
 import asyncpg
 import httpx2
 import pytest
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
 
+from atlas.core import transaction
+from atlas.core.projects import create_project
 from atlas.humans import create_human
 
 from .conftest import RunningServer
-
-
-def _client(server: RunningServer, key: str, mode: str) -> Client:
-    http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {key}"})
-    return Client(streamable_http_client(f"{server.url}/mcp", http_client=http), mode=mode)
+from .mcp_fixtures import client, session_key
 
 
 async def test_health(server: RunningServer) -> None:
@@ -40,16 +36,17 @@ async def test_mcp_requires_key(server: RunningServer, key: str | None) -> None:
 
 
 @pytest.mark.parametrize("mode", ["legacy", "auto"])
-async def test_whoami(server: RunningServer, pool: asyncpg.Pool, mode: str) -> None:
+async def test_session_key_across_calls(server: RunningServer, pool: asyncpg.Pool, mode: str) -> None:
+    """Ключ сессии работает и в протоколе без сессий транспорта, и в старом."""
     _, key = await create_human(pool, "owner")
+    async with transaction(pool) as connection:
+        await create_project(connection, "LF", "Looma Float")
 
-    async with _client(server, key, mode) as client:
-        result = await client.call_tool("whoami", {})
+    async with client(server, key, mode) as mcp:
+        started = await mcp.call_tool("start_session", {"role": "coordinator", "project": "LF"})
+        assert not started.is_error, started
+        session = session_key(started.content[0].text)
+        result = await mcp.call_tool("search", {"session": session, "query": "веса"})
 
     assert not result.is_error, result
-    data = result.structured_content
-    assert data["human"] == "owner"
-    if mode == "legacy":
-        assert data["mcp_session_id"]
-    else:
-        assert data["mcp_session_id"] is None
+    assert "ничего не найдено" in result.content[0].text

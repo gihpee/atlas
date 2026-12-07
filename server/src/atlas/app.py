@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,7 +11,10 @@ from starlette.routing import Route
 
 from atlas.config import Settings
 from atlas.db import create_pool, migrate
-from atlas.mcp_app import INSTANCE, build_mcp, http_endpoint
+from atlas.mcp_app import build_mcp, http_endpoint
+
+# Отличает процесс сервера: после перезапуска значение другое.
+INSTANCE = secrets.token_hex(4)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
