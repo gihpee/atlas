@@ -11,13 +11,16 @@ from starlette.routing import Route
 
 from atlas.config import Settings
 from atlas.db import create_pool, migrate
+from atlas.github import GitHub, GitHubAPI
 from atlas.mcp_app import build_mcp, http_endpoint
+from atlas.webhooks import router as webhooks
 
 # Отличает процесс сервера: после перезапуска значение другое.
 INSTANCE = secrets.token_hex(4)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, github: GitHub | None = None) -> FastAPI:
+    """`github` подменяет клиент GitHub в тестах."""
     settings = settings or Settings.from_env()
     mcp = build_mcp()
     mcp_endpoint = http_endpoint(mcp, settings)
@@ -25,15 +28,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = await create_pool(settings.database_url)
+        api = None if github else GitHubAPI(settings.github_tokens, settings.github_api)
         try:
             await migrate(pool)
             app.state.pool = pool
+            app.state.github = github or api
             async with mcp.session_manager.run():
                 yield
         finally:
+            if api:
+                await api.aclose()
             await pool.close()
 
     app = FastAPI(title="Atlas", lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.settings = settings
+    app.include_router(webhooks)
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:

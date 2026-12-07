@@ -8,6 +8,7 @@ from atlas.core.decisions import get_decision
 from atlas.core.deferred import get_deferred
 from atlas.core.docs import get_doc, get_section, section_history
 from atlas.core.findings import get_finding
+from atlas.core.git import commit_line, task_commits
 from atlas.core.refs import Kind, task
 from atlas.core.resolve import existing
 from atlas.core.store import Connection
@@ -19,7 +20,10 @@ async def read(connection: Connection, project: Project, text: str, history: boo
     ref = await existing(connection, project, text)
     match ref.kind:
         case Kind.TASK:
-            return render.task_full(await get_task(connection, project, str(ref)))
+            text = render.task_full(await get_task(connection, project, str(ref)))
+            if commits := await task_commits(connection, project, str(ref)):
+                text += "\n### Коммиты\n" + "\n".join(commit_line(commit) for commit in commits) + "\n"
+            return text
         case Kind.DECISION:
             return render.decision(await get_decision(connection, project, str(ref)))
         case Kind.DEFERRED:

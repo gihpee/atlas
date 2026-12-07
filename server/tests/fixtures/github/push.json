@@ -1,0 +1,70 @@
+{
+  "ref": "refs/heads/main",
+  "before": "0d1a26e67d8f5eaf1f6ba5c57fc3c7d91ac0fd1c",
+  "after": "c3f1d2e4b5a6978877665544332211ffeeddccbb",
+  "repository": {
+    "id": 812345678,
+    "node_id": "R_kgDOMG4XTg",
+    "name": "looma",
+    "full_name": "LoomaFloat/looma",
+    "private": true,
+    "owner": {"name": "LoomaFloat", "login": "LoomaFloat", "type": "Organization"},
+    "html_url": "https://github.com/LoomaFloat/looma",
+    "default_branch": "main",
+    "master_branch": "main"
+  },
+  "pusher": {"name": "owner", "email": "owner@example.com"},
+  "organization": {"login": "LoomaFloat"},
+  "sender": {"login": "owner", "type": "User"},
+  "created": false,
+  "deleted": false,
+  "forced": false,
+  "base_ref": null,
+  "compare": "https://github.com/LoomaFloat/looma/compare/0d1a26e67d8f...c3f1d2e4b5a6",
+  "commits": [
+    {
+      "id": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "tree_id": "1f2e3d4c5b6a79881726354453627180f9e8d7c6",
+      "distinct": true,
+      "message": "feat(orchestrator): rank layout across nodes\n\nRanks are placed by node capacity.\n\nAtlas-Task: LF-1\nCo-Authored-By: Claude <noreply@anthropic.com>",
+      "timestamp": "2026-12-08T10:15:42+03:00",
+      "url": "https://github.com/LoomaFloat/looma/commit/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "author": {"name": "Owner", "email": "owner@example.com", "username": "owner"},
+      "committer": {"name": "Owner", "email": "owner@example.com", "username": "owner"},
+      "added": ["orchestrator/layout.py"],
+      "removed": [],
+      "modified": ["orchestrator/engine.py"]
+    },
+    {
+      "id": "b2c3d4e5f60718293a4b5c6d7e8f901234567891",
+      "tree_id": "2f2e3d4c5b6a79881726354453627180f9e8d7c6",
+      "distinct": true,
+      "message": "fix(orchestrator): empty topology\n\nAtlas-Task: LF-1, LF-2\nSigned-off-by: Owner <owner@example.com>",
+      "timestamp": "2026-12-08T10:20:01+03:00",
+      "url": "https://github.com/LoomaFloat/looma/commit/b2c3d4e5f60718293a4b5c6d7e8f901234567891",
+      "author": {"name": "Owner", "email": "owner@example.com", "username": "owner"},
+      "committer": {"name": "Owner", "email": "owner@example.com", "username": "owner"},
+      "added": [],
+      "removed": [],
+      "modified": ["orchestrator/layout.py"]
+    },
+    {
+      "id": "c3f1d2e4b5a6978877665544332211ffeeddccbb",
+      "tree_id": "3f2e3d4c5b6a79881726354453627180f9e8d7c6",
+      "distinct": true,
+      "message": "chore: bump deps",
+      "timestamp": "2026-12-08T10:25:13+03:00",
+      "url": "https://github.com/LoomaFloat/looma/commit/c3f1d2e4b5a6978877665544332211ffeeddccbb",
+      "author": {"name": "Teammate", "email": "mate@example.com", "username": "mate"},
+      "committer": {"name": "Teammate", "email": "mate@example.com", "username": "mate"},
+      "added": [],
+      "removed": [],
+      "modified": ["uv.lock"]
+    }
+  ],
+  "head_commit": {
+    "id": "c3f1d2e4b5a6978877665544332211ffeeddccbb",
+    "message": "chore: bump deps",
+    "timestamp": "2026-12-08T10:25:13+03:00"
+  }
+}

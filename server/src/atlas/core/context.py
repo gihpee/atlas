@@ -18,6 +18,7 @@ from atlas.core.decisions import get_decision, list_decisions
 from atlas.core.deferred import get_deferred
 from atlas.core.docs import get_doc, get_section, list_docs
 from atlas.core.findings import get_finding
+from atlas.core.git import commit_line, task_commits, unlinked_commits
 from atlas.core.journal import count_events, describe, journal
 from atlas.core.refs import Kind, parse, task
 from atlas.core.sessions import previous_coordinator_seen
@@ -30,6 +31,7 @@ KEEP, REFERENCE, LESSON, READ = 0, 1, 2, 3
 # Сколько событий показывать координатору.
 EVENTS_LIMIT = 80
 FIRST_SESSION_EVENTS = 30
+COMMITS_LIMIT = 30
 
 _FOOTER_RESERVE = 400
 
@@ -159,6 +161,10 @@ async def _coordinator(connection: Connection, actor: Actor) -> list[tuple[str, 
         event_blocks.insert(0, Block(f"Показаны последние {len(events)} из {total}."))
     events_heading = f"События с {since:%Y-%m-%d %H:%M}" if since else "Последние события"
 
+    unlinked = [
+        Block(commit_line(commit)) for commit in await unlinked_commits(connection, project, since, limit=COMMITS_LIMIT)
+    ]
+
     return [
         ("Правила", await _rules(connection, project)),
         ("Доска", board),
@@ -168,6 +174,7 @@ async def _coordinator(connection: Connection, actor: Actor) -> list[tuple[str, 
         ("Открытые находки", findings),
         (events_heading, event_blocks),
         ("Задачи в работе на одних областях", [Block(line) for line in _overlaps(cards)]),
+        ("Коммиты без задачи (связать: link_commit)", unlinked),
     ]
 
 
@@ -212,6 +219,9 @@ async def _worker(connection: Connection, actor: Actor) -> list[tuple[str, list[
     findings = [Block(line) for line in await _open_findings(connection, project, actor.task_number)]
     past = render.task_rounds(view, rounds=set(range(1, view.round)))
     current = render.task_rounds(view, rounds={view.round}) if actor.role == Role.REVIEWER else ""
+    commits = []
+    if actor.role == Role.REVIEWER:
+        commits = [Block(commit_line(commit)) for commit in await task_commits(connection, project, ref)]
 
     rules = await _rules(connection, project)
     rule_refs = {block.ref for block in rules}
@@ -237,6 +247,7 @@ async def _worker(connection: Connection, actor: Actor) -> list[tuple[str, list[
         ("Открытые находки", findings),
         ("Прошлые круги", [Block(past)] if past else []),
         ("Текущий круг", [Block(current)] if current else []),
+        ("Коммиты задачи", commits),
         ("Что прочитать", reads),
         ("Уроки по областям задачи", lessons),
         ("Другие задачи в работе на тех же областях", [Block(line) for line in neighbours]),

@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
+
 import asyncpg
+import httpx2
 
 from atlas.core import transaction
-from atlas.core.projects import add_area, create_project
+from atlas.core.projects import add_area, add_repo, create_project, project_by_key
 from atlas.humans import create_human
+from atlas.webhooks import signature
 
 from .conftest import RunningServer
+from .github_fake import WEBHOOK_SECRET
 from .mcp_fixtures import Agent, client
 
 BRIEF = {
@@ -167,3 +172,44 @@ async def test_session_errors(server: RunningServer, pool: asyncpg.Pool) -> None
     async with client(server, other) as c:
         message = await Agent(c).error("get", session=agent.session, id="LF-1")
         assert "Ключ сессии не найден" in message
+
+
+async def test_deploy_cycle(server: RunningServer, pool: asyncpg.Pool, github) -> None:
+    key = await setup(pool)
+    async with transaction(pool) as connection:
+        project = await project_by_key(connection, "LF")
+        await add_repo(connection, project, "looma", "https://github.com/LoomaFloat/looma")
+    head = github.push("LoomaFloat/looma", "a" * 40, "feat: layout\n\nAtlas-Task: LF-1")
+
+    async with client(server, key) as c1, client(server, key) as c2:
+        coordinator, executor = Agent(c1), Agent(c2)
+        await coordinator.start(role="coordinator", project="LF")
+        await coordinator.call("save_task", task=BRIEF)
+        await coordinator.call("move_task", id="LF-1", status="ready")
+        await executor.start(role="executor", task="LF-1")
+        await executor.call("submit_report", task="LF-1", report={"done": "d", "checks": "c"})
+
+        push = {
+            "ref": "refs/heads/main",
+            "repository": {"full_name": "LoomaFloat/looma"},
+            "commits": [{"id": head, "message": "feat: layout\n\nAtlas-Task: LF-1", "timestamp": "2026-12-08T10:00:00Z"}],
+        }
+        body = json.dumps(push).encode()
+        async with httpx2.AsyncClient() as http:
+            response = await http.post(
+                f"{server.url}/api/github/webhook",
+                content=body,
+                headers={
+                    "X-GitHub-Event": "push",
+                    "X-GitHub-Delivery": "deploy-cycle",
+                    "X-Hub-Signature-256": signature(WEBHOOK_SECRET, body),
+                    "Content-Type": "application/json",
+                },
+            )
+        assert response.json()["linked"] == ["looma@aaaaaaaaaa → LF-1"]
+
+        deploy = await coordinator.call("record_deploy", repo="looma", sha="aaaaaaa", env="staging")
+        assert deploy["deployed_tasks"] == ["LF-1"]
+        task = await coordinator.text("get", id="LF-1")
+        assert "Статус deployed" in task and "looma@aaaaaaaaaa feat: layout" in task and "[выкачен: staging]" in task
+        assert "GitHub" in await coordinator.error("record_deploy", repo="looma", sha="bbbbbbb", env="staging")

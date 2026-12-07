@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -12,11 +12,16 @@ class Settings:
 
     `allowed_hosts` и `allowed_origins` — значения заголовков Host и Origin,
     с которыми принимаются запросы к MCP (защита от DNS rebinding).
+    `github_tokens` — ключи GitHub на чтение по владельцу репозиториев;
+    `github_webhook_secret` — секрет подписи вебхуков, общий для всех репозиториев.
     """
 
     database_url: str
     allowed_hosts: tuple[str, ...] = ("127.0.0.1:*", "localhost:*")
     allowed_origins: tuple[str, ...] = ("http://127.0.0.1:*", "http://localhost:*")
+    github_tokens: dict[str, str] = field(default_factory=dict)
+    github_webhook_secret: str | None = None
+    github_api: str = "https://api.github.com"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -29,8 +34,22 @@ class Settings:
             database_url=database_url,
             allowed_hosts=_split(os.environ.get("ATLAS_ALLOWED_HOSTS")) or defaults.allowed_hosts,
             allowed_origins=_split(os.environ.get("ATLAS_ALLOWED_ORIGINS")) or defaults.allowed_origins,
+            github_tokens=_pairs(os.environ.get("ATLAS_GITHUB_TOKENS")),
+            github_webhook_secret=os.environ.get("ATLAS_GITHUB_WEBHOOK_SECRET") or None,
+            github_api=os.environ.get("ATLAS_GITHUB_API") or defaults.github_api,
         )
 
 
 def _split(value: str | None) -> tuple[str, ...]:
     return tuple(part.strip() for part in (value or "").split(",") if part.strip())
+
+
+def _pairs(value: str | None) -> dict[str, str]:
+    """`владелец=ключ,владелец=ключ`."""
+    pairs = {}
+    for part in _split(value):
+        owner, sep, token = part.partition("=")
+        if not sep or not owner.strip() or not token.strip():
+            raise RuntimeError("ATLAS_GITHUB_TOKENS: ожидается владелец=ключ через запятую")
+        pairs[owner.strip()] = token.strip()
+    return pairs

@@ -23,11 +23,12 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from atlas.config import Settings
-from atlas.core import context, decisions, deferred, docs, findings, reading, sessions, tasks, transaction
+from atlas.core import context, decisions, deferred, docs, findings, git, reading, sessions, tasks, transaction
 from atlas.core.actor import Actor
 from atlas.core.errors import AtlasError
 from atlas.core.search import SEARCH_KINDS, search as search_items
 from atlas.core.store import Connection
+from atlas.github import GitHub
 from atlas.humans import Human, human_by_key
 
 log = logging.getLogger("atlas.mcp")
@@ -273,6 +274,35 @@ def build_mcp() -> MCPServer:
             view = await findings.triage(connection, actor, finding, into, payload, reason)
         return {"ref": view.ref, "status": view.status, "resolution": view.resolution}
 
+    @tool
+    async def link_commit(
+        ctx: Context,
+        session: Session,
+        task: TaskRef,
+        repo: Annotated[str, Field(description="Имя репозитория в проекте, например looma.")],
+        sha: Annotated[str, Field(description="sha коммита, можно сокращённый от 7 символов.")],
+    ) -> dict[str, Any]:
+        """Связывает с задачей коммит без трейлера Atlas-Task. Только координатор."""
+        async with _session(ctx, session) as (connection, actor):
+            view = await git.link_commit(connection, actor, task, repo, sha, current_github(ctx))
+        return {"commit": view.short, "subject": view.subject, "tasks": view.tasks, "envs": view.envs}
+
+    @tool
+    async def record_deploy(
+        ctx: Context,
+        session: Session,
+        repo: Annotated[str, Field(description="Имя репозитория в проекте, например looma.")],
+        sha: Annotated[str, Field(description="Выкаченный коммит.")],
+        env: Annotated[str, Field(description="Окружение, например staging.")],
+    ) -> dict[str, Any]:
+        """Записывает выкатку коммита на окружение. Только координатор.
+
+        Сданные задачи, все коммиты которых во всех репозиториях вошли в выкатки на env, переходят в deployed.
+        """
+        async with _session(ctx, session) as (connection, actor):
+            result = await git.record_deploy(connection, actor, repo, sha, env, current_github(ctx))
+        return result.model_dump()
+
     return mcp
 
 
@@ -340,6 +370,7 @@ class KeyGuard:
         state = scope.setdefault("state", {})
         state["human"] = human
         state["pool"] = pool
+        state["github"] = scope["app"].state.github
         await self.app(scope, receive, send)
 
 
@@ -359,3 +390,7 @@ def current_human(ctx: Context) -> Human:
 
 def current_pool(ctx: Context) -> asyncpg.Pool:
     return _state(ctx).pool
+
+
+def current_github(ctx: Context) -> GitHub:
+    return _state(ctx).github

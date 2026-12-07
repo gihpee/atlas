@@ -502,11 +502,11 @@ async def move_task(connection: Connection, actor: Actor, ref: str, status: Task
             f"move_task не переводит {ref} из {current} в {status}; отсюда можно: {allowed}. "
             "Остальные переходы делают start_session, submit_report, submit_review и record_deploy."
         )
-    await _set_status(connection, actor, row, ref, status)
+    await set_status(connection, actor, row, ref, status)
     return await get_task(connection, actor.project, ref)
 
 
-async def _set_status(connection: Connection, actor: Actor, row, ref: str, status: str, round: int | None = None) -> None:
+async def set_status(connection: Connection, actor: Actor, row, ref: str, status: str, round: int | None = None) -> None:
     await connection.execute(
         "UPDATE tasks SET status = $2, round = coalesce($3, round), updated_at = now() WHERE id = $1",
         row["id"],
@@ -614,7 +614,7 @@ async def submit_report(connection: Connection, actor: Actor, ref: str, report: 
     )
     findings = await _add_findings(connection, actor, row, report.findings, report_id=report_id)
     await record_event(connection, actor, ref, "report.submitted", {"round": row["round"], "findings": findings})
-    await _set_status(connection, actor, row, ref, "submitted")
+    await set_status(connection, actor, row, ref, "submitted")
     return await get_task(connection, actor.project, ref)
 
 
@@ -664,9 +664,9 @@ async def submit_review(connection: Connection, actor: Actor, ref: str, review: 
         {"round": row["round"], "kind": review.kind, "verdict": review.verdict, "findings": findings, "fixed": fixed},
     )
     if review.verdict == "accept":
-        await _set_status(connection, actor, row, ref, "accepted")
+        await set_status(connection, actor, row, ref, "accepted")
     else:
-        await _set_status(connection, actor, row, ref, "in_progress", round=row["round"] + 1)
+        await set_status(connection, actor, row, ref, "in_progress", round=row["round"] + 1)
         await record_event(connection, actor, ref, "task.round_started", {"round": row["round"] + 1})
     return await get_task(connection, actor.project, ref)
 

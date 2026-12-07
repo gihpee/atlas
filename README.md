@@ -37,6 +37,20 @@ cd server && uv run atlas add-human <имя>
 cd server && uv run atlas serve
 ```
 
+Проект, его репозитории и области кода:
+
+```bash
+cd server && uv run atlas add-project LF "Looma Float"
+```
+
+```bash
+cd server && uv run atlas add-repo LF looma https://github.com/LoomaFloat/looma
+```
+
+```bash
+cd server && uv run atlas add-area LF orchestrator 'orchestrator/**' --repo looma
+```
+
 Интерфейс с проксированием `/api` на сервис:
 
 ```bash
@@ -58,3 +72,17 @@ cd web && npm run dev
   }
 }
 ```
+
+## GitHub
+
+Коммит связывается с задачей трейлером `Atlas-Task: LF-42` в последнем абзаце сообщения.
+
+Переменные окружения сервиса:
+
+- `ATLAS_GITHUB_WEBHOOK_SECRET` — секрет подписи вебхуков, один на все репозитории;
+- `ATLAS_GITHUB_TOKENS` — ключи на чтение содержимого по владельцу репозиториев:
+  `LoomaFloat=github_pat_...,gihpee=github_pat_...`.
+  Fine-grained ключ действует в пределах одного аккаунта или организации, поэтому ключей по одному на владельца.
+
+Вебхук: адрес `https://<сервис>/api/github/webhook`, тип `application/json`, событие push, секрет из `ATLAS_GITHUB_WEBHOOK_SECRET`.
+Для организации — один вебхук в настройках организации, для личного аккаунта — вебхук в каждом репозитории.

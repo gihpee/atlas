@@ -20,6 +20,8 @@ from atlas.app import create_app
 from atlas.config import Settings
 from atlas.db import create_pool, migrate
 
+from .github_fake import WEBHOOK_SECRET, FakeGitHub
+
 ADMIN_URL = os.environ.get("ATLAS_TEST_DATABASE_URL", "postgresql://atlas:atlas@127.0.0.1:55432/atlas")
 
 
@@ -57,12 +59,25 @@ async def clean(pool: asyncpg.Pool) -> AsyncIterator[None]:
 @dataclass(frozen=True)
 class RunningServer:
     url: str
+    github: FakeGitHub
 
 
 @pytest.fixture(scope="session")
-async def server(database_url: str) -> AsyncIterator[RunningServer]:
+def session_github() -> FakeGitHub:
+    return FakeGitHub()
+
+
+@pytest.fixture
+def github(session_github: FakeGitHub) -> FakeGitHub:
+    session_github.reset()
+    return session_github
+
+
+@pytest.fixture(scope="session")
+async def server(database_url: str, session_github: FakeGitHub) -> AsyncIterator[RunningServer]:
     """Сервис на случайном порту, в том же цикле событий, что и тесты."""
-    app = create_app(Settings(database_url=database_url))
+    settings = Settings(database_url=database_url, github_webhook_secret=WEBHOOK_SECRET)
+    app = create_app(settings, github=session_github)
     instance = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
     task = asyncio.create_task(instance.serve())
     while not instance.started:
@@ -70,7 +85,7 @@ async def server(database_url: str) -> AsyncIterator[RunningServer]:
             task.result()
         await asyncio.sleep(0.01)
     port = instance.servers[0].sockets[0].getsockname()[1]
-    yield RunningServer(url=f"http://127.0.0.1:{port}")
+    yield RunningServer(url=f"http://127.0.0.1:{port}", github=session_github)
     instance.should_exit = True
     await task
 

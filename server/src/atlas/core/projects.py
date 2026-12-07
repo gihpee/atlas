@@ -38,14 +38,25 @@ async def list_projects(connection: Connection) -> list[Project]:
     return [_project(row) for row in await connection.fetch("SELECT * FROM projects ORDER BY key")]
 
 
+_GITHUB_URL = re.compile(r"^(?:https?://github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
+
+
+def github_full_name(url: str) -> str | None:
+    """owner/name из адреса репозитория на GitHub."""
+    match = _GITHUB_URL.match(url.strip())
+    return match.group(1) if match else None
+
+
 async def add_repo(connection: Connection, project: Project, name: str, url: str, default_branch: str = "main") -> None:
     await connection.execute(
-        "INSERT INTO project_repos (project_id, name, url, default_branch) VALUES ($1, $2, $3, $4)"
-        " ON CONFLICT (project_id, name) DO UPDATE SET url = excluded.url, default_branch = excluded.default_branch",
+        "INSERT INTO project_repos (project_id, name, url, default_branch, full_name) VALUES ($1, $2, $3, $4, $5)"
+        " ON CONFLICT (project_id, name) DO UPDATE"
+        " SET url = excluded.url, default_branch = excluded.default_branch, full_name = excluded.full_name",
         project.id,
         name,
         url,
         default_branch,
+        github_full_name(url),
     )
 
 
