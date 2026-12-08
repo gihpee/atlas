@@ -7,9 +7,13 @@
 
 from __future__ import annotations
 
+import functools
 import logging
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 import asyncpg
@@ -50,7 +54,21 @@ BaseVersion = Annotated[int | None, Field(description="Версия, от кот
 
 def build_mcp() -> MCPServer:
     mcp = MCPServer(name="atlas", instructions=INSTRUCTIONS)
-    tool = mcp.tool(structured_output=False)
+    register = mcp.tool(structured_output=False)
+
+    def tool(function):
+        """Регистрирует операцию и запоминает её имя для строки отказа в логе."""
+
+        @functools.wraps(function)
+        async def operation(*args, **kwargs):
+            token = _call.set(_Call(function.__name__))
+            try:
+                return await function(*args, **kwargs)
+            finally:
+                _call.reset(token)
+
+        register(operation)
+        return operation
 
     @tool
     async def start_session(
@@ -306,14 +324,33 @@ def build_mcp() -> MCPServer:
     return mcp
 
 
+@dataclass
+class _Call:
+    """Что известно об операции для строки отказа: имя и роль сессии, когда она разрешена."""
+
+    op: str
+    role: str = "-"
+
+
+_call: ContextVar[_Call | None] = ContextVar("atlas_mcp_call", default=None)
+_SECRET = re.compile(r"\b(?:s_|atlas_)[A-Za-z0-9_-]{16,}")
+
+
+def _log_refusal(human: Human, error: AtlasError) -> None:
+    call = _call.get() or _Call("-")
+    text = _SECRET.sub("***", " ".join(error.message.splitlines()))
+    log.warning("refused op=%s human=%s role=%s code=%s error=%s", call.op, human.name, call.role, error.code, text)
+
+
 @asynccontextmanager
 async def _operation(ctx: Context) -> AsyncIterator[tuple[Connection, Human]]:
-    """Транзакция операции; ошибки ядра превращаются в ошибку операции для агента."""
+    """Транзакция операции; ошибки ядра превращаются в ошибку операции для агента и строку в логе."""
     human = current_human(ctx)
     try:
         async with transaction(current_pool(ctx)) as connection:
             yield connection, human
     except AtlasError as error:
+        _log_refusal(human, error)
         raise ToolError(error.message) from error
 
 
@@ -321,6 +358,8 @@ async def _operation(ctx: Context) -> AsyncIterator[tuple[Connection, Human]]:
 async def _session(ctx: Context, key: str) -> AsyncIterator[tuple[Connection, Actor]]:
     async with _operation(ctx) as (connection, human):
         actor = await sessions.resolve_session(connection, human, key)
+        if call := _call.get():
+            call.role = actor.role.value
         yield connection, actor
 
 

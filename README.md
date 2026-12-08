@@ -134,3 +134,4 @@ docker compose -f deploy/compose.yaml --env-file deploy/.env exec backup restore
 ```
 
 Доступность проверяется внешним мониторингом по `https://<домен>/api/health`; журналы — `docker compose logs`, по 5 файлов до 20 МБ на контейнер.
+Каждый отказ операции MCP — одна строка WARNING в логгере `atlas.mcp`: `refused op=<операция> human=<имя> role=<роль сессии или -> code=<invalid|not_found|forbidden|session_required|conflict> error=<текст>`.
