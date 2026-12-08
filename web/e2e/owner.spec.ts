@@ -6,6 +6,8 @@ test("владелец прослеживает цикл задачи и фик�
   const key = readFileSync(new URL("./.key", import.meta.url), "utf8");
 
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Карта проекта, которую ведут агенты" })).toBeVisible();
+  await page.getByRole("button", { name: "Войти" }).or(page.getByRole("link", { name: "Войти" })).first().click();
   await page.getByLabel("Ключ доступа").fill(key);
   await page.getByRole("button", { name: "Войти" }).click();
 
@@ -26,7 +28,7 @@ test("владелец прослеживает цикл задачи и фик�
   await expect(proposed.getByText("Ранг 0 всегда на ведущем узле?")).toBeVisible();
   await expect(page.getByText("«да, conventional»").or(page.locator("q", { hasText: "да, conventional" }))).toBeVisible();
   await proposed.getByRole("button", { name: "Принять" }).click();
-  await expect(page.getByText("Предложенных решений нет.")).toBeVisible();
+  await expect(page.getByText("Предложенных решений нет.", { exact: true })).toBeVisible();
   await expect(page.locator(".resolved li", { hasText: "LF-D-2" })).toContainText("да, ранг 0 на ведущем");
 
   await page.getByRole("link", { name: "Журнал" }).click();

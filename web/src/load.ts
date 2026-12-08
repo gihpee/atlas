@@ -21,3 +21,6 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loaded<T> {
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, reload };
 }
+
+/** Событие окна: решение приняли или отклонили, счётчик в шапке пересчитывается. */
+export const DECISIONS_CHANGED = "atlas:decisions-changed";

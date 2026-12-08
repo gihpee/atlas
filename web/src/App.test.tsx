@@ -39,7 +39,7 @@ const card = (ref: string, title: string, blocked: string[] = []) => ({
   blocked,
 });
 
-test("без входа показывает форму ключа и входит", async () => {
+test("без входа показывает лендинг, форму ключа и входит", async () => {
   let loggedIn = false;
   routes["GET /api/me"] = () =>
     loggedIn ? { body: { human: "boss", projects: [] } } : { status: 401, body: { error: "session_required", message: "вход" } };
@@ -49,6 +49,8 @@ test("без входа показывает форму ключа и входи
   };
 
   render(<App />);
+  expect(await screen.findByRole("heading", { name: "Карта проекта, которую ведут агенты" })).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("link", { name: "Войти" })[0]);
   const input = await screen.findByLabelText("Ключ доступа");
   fireEvent.change(input, { target: { value: "wrong" } });
   fireEvent.click(screen.getByText("Войти"));

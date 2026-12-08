@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 export type Route =
   | { page: "home" }
+  | { page: "login" }
   | { page: "board"; project: string }
   | { page: "task"; project: string; number: number }
   | { page: "decisions"; project: string }
@@ -16,6 +17,7 @@ export function parse(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const [project, page, ...rest] = path.split("/").map(decodeURIComponent);
   if (!project) return { page: "home" };
+  if (project === "login" && !page) return { page: "login" };
   switch (page) {
     case "tasks":
       return { page: "task", project, number: Number(rest[0]) };
@@ -38,6 +40,8 @@ export function href(route: Route): string {
   switch (route.page) {
     case "home":
       return "#/";
+    case "login":
+      return "#/login";
     case "board":
       return `#/${route.project}`;
     case "task":
