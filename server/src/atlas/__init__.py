@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="atlas")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -21,6 +21,10 @@ def main() -> None:
 
     add_human = commands.add_parser("add-human", help="завести человека и выдать ему ключ доступа")
     add_human.add_argument("name")
+
+    reissue = commands.add_parser("reissue-key", help="выдать существующему человеку новый ключ доступа")
+    reissue.add_argument("name")
+    reissue.add_argument("--revoke-old", action="store_true", help="отозвать его прежние действующие ключи")
 
     add_project = commands.add_parser("add-project", help="завести проект")
     add_project.add_argument("key", help="ключ, например LF")
@@ -39,8 +43,11 @@ def main() -> None:
     add_area.add_argument("--repo")
 
     commands.add_parser("openapi", help="напечатать схему OpenAPI интерфейса")
+    return parser
 
-    args = parser.parse_args()
+
+def main() -> None:
+    args = build_parser().parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     from atlas.core.errors import AtlasError
 
@@ -63,6 +70,12 @@ def _run(args: argparse.Namespace) -> None:
     elif args.command == "add-human":
         name, key = asyncio.run(_with_pool(_add_human, args.name))
         print(f"human: {name}\nkey:   {key}\nThe key is shown once.")
+    elif args.command == "reissue-key":
+        name, key, revoked = asyncio.run(_with_pool(_reissue_key, args.name, args.revoke_old))
+        lines = [f"human: {name}", f"key:   {key}", "The key is shown once."]
+        if args.revoke_old:
+            lines.append(f"Revoked old keys: {revoked}.")
+        print("\n".join(lines))
     elif args.command == "add-project":
         print(asyncio.run(_with_pool(_add_project, args.key, args.name)))
     elif args.command == "add-repo":
@@ -110,6 +123,13 @@ async def _add_human(pool, name: str) -> tuple[str, str]:
 
     human, key = await create_human(pool, name)
     return human.name, key
+
+
+async def _reissue_key(pool, name: str, revoke_old: bool) -> tuple[str, str, int]:
+    from atlas.humans import reissue_key
+
+    human, key, revoked = await reissue_key(pool, name, revoke_old=revoke_old)
+    return human.name, key, revoked
 
 
 async def _add_project(pool, key: str, name: str) -> str:

@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 import asyncpg
 
+from atlas.core.errors import AtlasError
+
 KEY_PREFIX = "atlas_"
 
 
@@ -37,6 +39,31 @@ async def create_human(pool: asyncpg.Pool, name: str) -> tuple[Human, str]:
             "INSERT INTO access_keys (human_id, key_hash) VALUES ($1, $2)", human_id, key_digest(key)
         )
     return Human(human_id, name), key
+
+
+async def reissue_key(pool: asyncpg.Pool, name: str, *, revoke_old: bool = False) -> tuple[Human, str, int]:
+    """Выдаёт существующему человеку новый ключ; с revoke_old отзывает его прежние действующие ключи.
+
+    Возвращает человека, новый ключ (показывается один раз) и число отозванных ключей.
+    Имя человека уникально (humans.name UNIQUE), поэтому неоднозначности нет.
+    """
+    key = generate_key()
+    async with pool.acquire() as connection, connection.transaction():
+        row = await connection.fetchrow("SELECT id, name FROM humans WHERE name = $1 FOR UPDATE", name)
+        if row is None:
+            raise AtlasError(f"Человека «{name}» нет. Завести нового: atlas add-human {name}.")
+        revoked = 0
+        if revoke_old:
+            revoked = len(
+                await connection.fetch(
+                    "UPDATE access_keys SET revoked_at = now() WHERE human_id = $1 AND revoked_at IS NULL RETURNING id",
+                    row["id"],
+                )
+            )
+        await connection.execute(
+            "INSERT INTO access_keys (human_id, key_hash) VALUES ($1, $2)", row["id"], key_digest(key)
+        )
+    return Human(row["id"], row["name"]), key, revoked
 
 
 async def human_by_key(pool: asyncpg.Pool, key: str) -> Human | None:
