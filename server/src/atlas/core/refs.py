@@ -37,6 +37,7 @@ _BY_LETTER = {letter: kind for kind, letter in _LETTERS.items()}
 
 _NUMBERED = re.compile(rf"^({PROJECT_KEY})-(?:([DBF])-)?([1-9][0-9]*)$")
 _DOC = re.compile(rf"^({DOC_SLUG})(?:#({SECTION_SLUG}))?$")
+_FILE = re.compile(r"\.[A-Za-z0-9]{1,5}$")
 
 FORMATS = (
     "задача LF-42, решение LF-D-7, отложенное LF-B-3, находка LF-F-118, "
@@ -78,7 +79,8 @@ def parse(text: str) -> Ref:
     if match := _DOC.match(value):
         doc, section = match.groups()
         return Ref(Kind.SECTION, doc=doc, section=section) if section else Ref(Kind.DOC, doc=doc)
-    raise Invalid(f"Не идентификатор: «{text}». Форматы: {FORMATS}.")
+    hint = " Путь к файлу репозитория — не идентификатор Atlas: его называют в тексте." if _FILE.search(value) else ""
+    raise Invalid(f"Не идентификатор: «{text}». Форматы: {FORMATS}.{hint}")
 
 
 def parse_kind(text: str, *kinds: Kind) -> Ref:

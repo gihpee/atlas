@@ -55,19 +55,30 @@ class DeployResult(BaseModel):
 
 
 def parse_trailers(message: str) -> list[tuple[str, str]]:
-    """Трейлеры последнего абзаца сообщения по правилам `git interpret-trailers`.
+    """Трейлеры из абзацев-трейлеров в конце сообщения.
 
-    Абзац считается блоком трейлеров, если все его строки — трейлеры или их продолжения,
-    либо трейлеров не меньше четверти и среди них есть трейлер самого git.
+    Абзац считается блоком трейлеров по правилам `git interpret-trailers`: все его строки —
+    трейлеры или их продолжения, либо трейлеров не меньше четверти и среди них есть трейлер самого git.
+    В отличие от git, читается не только последний абзац, а все такие абзацы подряд с конца:
+    агенты часто пишут `Atlas-Task` отдельным абзацем перед `Co-Authored-By`.
     Первый абзац — заголовок коммита, трейлеров в нём нет.
     """
     paragraphs = [p for p in re.split(r"\n[ \t]*\n", message.replace("\r\n", "\n").strip()) if p.strip()]
-    if len(paragraphs) < 2:
-        return []
+    found: list[tuple[str, str]] = []
+    for paragraph in reversed(paragraphs[1:]):
+        block = _trailer_block(paragraph)
+        if block is None:
+            break
+        found = block + found
+    return found
+
+
+def _trailer_block(paragraph: str) -> list[tuple[str, str]] | None:
+    """Трейлеры абзаца или None, если абзац не блок трейлеров."""
     trailers: list[list[str]] = []
     other = 0
     git_made = False
-    for line in paragraphs[-1].split("\n"):
+    for line in paragraph.split("\n"):
         if line[:1] in (" ", "\t") and trailers:
             trailers[-1][1] += " " + line.strip()
             continue
@@ -82,7 +93,7 @@ def parse_trailers(message: str) -> list[tuple[str, str]]:
             other += 1
     total = len(trailers) + other
     if not trailers or (other and not (git_made and len(trailers) * 4 >= total)):
-        return []
+        return None
     return [(key, value) for key, value in trailers]
 
 

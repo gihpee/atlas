@@ -96,8 +96,11 @@ async def test_create_validates_references(world: World) -> None:
         with pytest.raises(Invalid, match="Неизвестные области"):
             await save_task(connection, world.coordinator, brief(areas=["kernel"]))
     async with transaction(world.pool) as connection:
-        with pytest.raises(NotFound, match="LF-D-9"):
+        with pytest.raises(NotFound, match="^Поле decisions: .*LF-D-9"):
             await save_task(connection, world.coordinator, brief(decisions=["LF-D-9"]))
+    async with transaction(world.pool) as connection:
+        with pytest.raises(Invalid, match="^Поле read: .*«docs/DESIGN.md».*Путь к файлу репозитория"):
+            await save_task(connection, world.coordinator, brief(read=[ReadItem(ref="docs/DESIGN.md")]))
     async with transaction(world.pool) as connection:
         with pytest.raises(Invalid, match="не из проекта"):
             await save_task(connection, world.coordinator, brief(read=[ReadItem(ref="XX-1")]))

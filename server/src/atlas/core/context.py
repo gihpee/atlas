@@ -20,6 +20,7 @@ from atlas.core.docs import get_doc, get_section, list_docs
 from atlas.core.findings import get_finding
 from atlas.core.git import commit_line, task_commits, unlinked_commits
 from atlas.core.journal import count_events, describe, journal
+from atlas.core.projects import area_lines
 from atlas.core.refs import Kind, parse, task
 from atlas.core.sessions import previous_coordinator_seen
 from atlas.core.store import Connection
@@ -175,6 +176,7 @@ async def _coordinator(connection: Connection, actor: Actor) -> list[tuple[str, 
         (events_heading, event_blocks),
         ("Задачи в работе на одних областях", [Block(line) for line in _overlaps(cards)]),
         ("Коммиты без задачи (связать: link_commit)", unlinked),
+        ("Области кода (для areas в брифе)", [Block(line) for line in await area_lines(connection, project)]),
     ]
 
 

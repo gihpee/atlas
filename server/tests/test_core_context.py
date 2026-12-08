@@ -176,6 +176,7 @@ async def test_coordinator_pack(world: World) -> None:
     assert f"- {ref} и {other.ref}: orchestrator" in text
     assert "## Последние события" in text
     assert "## Решения, принятые с прошлой сессии" not in text
+    assert "## Области кода (для areas в брифе)\n- orchestrator: orchestrator/** (looma)\n- web: web/** (looma)" in text
 
     # Вторая сессия того же человека видит только новое.
     async with transaction(world.pool) as connection:

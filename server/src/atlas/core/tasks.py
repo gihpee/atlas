@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from atlas.core.actor import Actor, Project, Role
 from atlas.core.errors import Invalid, NotFound
 from atlas.core.projects import check_areas
-from atlas.core.refs import Kind, numbered, parse_kind, task
+from atlas.core.refs import Kind, Ref, numbered, parse_kind, task
 from atlas.core.resolve import document_kind, existing
 from atlas.core.rights import Action, require
 from atlas.core.store import (
@@ -420,17 +420,24 @@ async def save_task(
 
 async def _save_links(connection: Connection, actor: Actor, ref: str, number: int, data: TaskInput) -> None:
     project = actor.project
-    reads = [(str(await existing(connection, project, item.ref)), item.note) for item in data.read]
-    decisions = [str(await existing(connection, project, text, Kind.DECISION)) for text in data.decisions]
+
+    async def field(name: str, text: str, *kinds: Kind) -> Ref:
+        try:
+            return await existing(connection, project, text, *kinds)
+        except (Invalid, NotFound) as error:
+            raise type(error)(f"Поле {name}: {error.message}") from error
+
+    reads = [(str(await field("read", item.ref)), item.note) for item in data.read]
+    decisions = [str(await field("decisions", text, Kind.DECISION)) for text in data.decisions]
     depends = []
     for text in data.depends_on:
-        dependency = await existing(connection, project, text, Kind.TASK)
+        dependency = await field("depends_on", text, Kind.TASK)
         if dependency.number == number:
             raise Invalid(f"Задача {ref} не может зависеть от самой себя.")
         depends.append(str(dependency))
     grants = []
     for text in data.grants:
-        target = await existing(connection, project, text, Kind.DOC, Kind.SECTION)
+        target = await field("grants", text, Kind.DOC, Kind.SECTION)
         if await document_kind(connection, project, target) != "concept":
             raise Invalid(f"Право выдаётся только на документы concept, а {target} — нет.")
         grants.append(str(target))

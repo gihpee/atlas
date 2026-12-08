@@ -41,6 +41,10 @@ SHA1, SHA2, SHA3 = (commit["id"] for commit in PUSH["commits"])
         ("feat: x\n\nAtlas-Task: LF-1\n\nпоследний абзац — текст", []),
         ("feat: x\n\nAtlas-Task: XX-1 LF-0 LF-5", ["LF-5"]),
         ("feat: x\n\nAtlas-Task: LF-1\n  LF-2", ["LF-1", "LF-2"]),
+        # Отдельный абзац перед Co-Authored-By — так пишут агенты.
+        ("feat: x\n\nbody\n\nAtlas-Task: LF-1\n\nCo-Authored-By: C <c@x>", ["LF-1"]),
+        ("feat: x\n\nAtlas-Task: LF-1\n\nтекст\n\nCo-Authored-By: C <c@x>", []),
+        ("Atlas-Task: LF-1\n\nCo-Authored-By: C <c@x>", []),
     ],
 )
 def test_trailers(message: str, expected: list[str]) -> None:

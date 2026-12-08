@@ -76,6 +76,17 @@ async def area_names(connection: Connection, project: Project) -> list[str]:
     return [row["name"] for row in rows]
 
 
+async def area_lines(connection: Connection, project: Project) -> list[str]:
+    """Области кода проекта строками `- имя: пути`, для пакета координатора."""
+    rows = await connection.fetch(
+        "SELECT name, repo, paths FROM project_areas WHERE project_id = $1 ORDER BY name", project.id
+    )
+    return [
+        f"- {row['name']}: {', '.join(row['paths']) or 'пути не заданы'}" + (f" ({row['repo']})" if row["repo"] else "")
+        for row in rows
+    ]
+
+
 async def check_areas(connection: Connection, project: Project, areas: list[str]) -> None:
     known = set(await area_names(connection, project))
     if unknown := [area for area in areas if area not in known]:
