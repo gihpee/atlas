@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: "e2e",
   // Тесты делят одну засеянную базу: по одному, чтобы не мешать друг другу.
   workers: 1,
+  // В CI ошибки тестов уходят ещё и аннотациями: их видно без прав на логи job.
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: { baseURL: `http://localhost:${WEB_PORT}`, trace: "retain-on-failure" },
   projects: [
     {
