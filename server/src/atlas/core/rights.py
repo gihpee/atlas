@@ -67,6 +67,11 @@ def require(actor: Actor, action: Action, task_number: int | None = None, grante
     `task_number` — задача, к которой относится действие;
     `granted` — бриф задачи исполнителя даёт право на изменяемый документ или раздел.
     """
+    if action == Action.DECISION_RESOLVE and not actor.is_owner:
+        raise Forbidden(
+            "Решения фиксирует только владелец проекта: в вебе или в своей сессии координатора. "
+            "Участник предлагает решение операцией propose_decision."
+        )
     allowed = RULES[action].get(actor.role)
     if allowed == Scope.ANY:
         return

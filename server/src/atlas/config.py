@@ -14,6 +14,7 @@ class Settings:
     с которыми принимаются запросы к MCP (защита от DNS rebinding).
     `github_tokens` — ключи GitHub на чтение по владельцу репозиториев;
     `github_webhook_secret` — секрет подписи вебхуков, общий для всех репозиториев.
+    `signup` — регистрация в вебе: open — кто угодно, invite — по приглашению в проект, off — только CLI.
     """
 
     database_url: str
@@ -24,6 +25,7 @@ class Settings:
     github_api: str = "https://api.github.com"
     # Cookie интерфейса только по HTTPS; для localhost браузеры делают исключение.
     cookie_secure: bool = True
+    signup: str = "off"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -40,7 +42,18 @@ class Settings:
             github_webhook_secret=os.environ.get("ATLAS_GITHUB_WEBHOOK_SECRET") or None,
             github_api=os.environ.get("ATLAS_GITHUB_API") or defaults.github_api,
             cookie_secure=os.environ.get("ATLAS_COOKIE_SECURE", "1") != "0",
+            signup=_signup(os.environ.get("ATLAS_SIGNUP")),
         )
+
+
+SIGNUP_MODES = ("open", "invite", "off")
+
+
+def _signup(value: str | None) -> str:
+    mode = (value or "off").strip().lower()
+    if mode not in SIGNUP_MODES:
+        raise RuntimeError("ATLAS_SIGNUP: одно из open, invite, off")
+    return mode
 
 
 def _split(value: str | None) -> tuple[str, ...]:

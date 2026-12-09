@@ -26,9 +26,18 @@ def build_parser() -> argparse.ArgumentParser:
     reissue.add_argument("name")
     reissue.add_argument("--revoke-old", action="store_true", help="отозвать его прежние действующие ключи")
 
+    set_password = commands.add_parser("set-password", help="поставить человеку пароль для входа в веб")
+    set_password.add_argument("name")
+
     add_project = commands.add_parser("add-project", help="завести проект")
     add_project.add_argument("key", help="ключ, например LF")
     add_project.add_argument("name")
+    add_project.add_argument("--owner", help="человек, который станет владельцем проекта")
+
+    add_member = commands.add_parser("add-member", help="добавить человека в проект")
+    add_member.add_argument("project")
+    add_member.add_argument("human")
+    add_member.add_argument("--role", choices=["owner", "member"], default="member")
 
     add_repo = commands.add_parser("add-repo", help="добавить репозиторий проекта или поменять его адрес")
     add_repo.add_argument("project")
@@ -76,8 +85,13 @@ def _run(args: argparse.Namespace) -> None:
         if args.revoke_old:
             lines.append(f"Revoked old keys: {revoked}.")
         print("\n".join(lines))
+    elif args.command == "set-password":
+        password = _read_password()
+        print(asyncio.run(_with_pool(_set_password, args.name, password)))
     elif args.command == "add-project":
-        print(asyncio.run(_with_pool(_add_project, args.key, args.name)))
+        print(asyncio.run(_with_pool(_add_project, args.key, args.name, args.owner)))
+    elif args.command == "add-member":
+        print(asyncio.run(_with_pool(_add_member, args.project, args.human, args.role)))
     elif args.command == "add-repo":
         print(asyncio.run(_with_pool(_add_repo, args.project, args.name, args.url, args.branch)))
     elif args.command == "openapi":
@@ -132,13 +146,56 @@ async def _reissue_key(pool, name: str, revoke_old: bool) -> tuple[str, str, int
     return human.name, key, revoked
 
 
-async def _add_project(pool, key: str, name: str) -> str:
+def _read_password() -> str:
+    """Пароль с терминала дважды; без терминала — первая строка stdin."""
+    import getpass
+    import sys
+
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\n")
+    first = getpass.getpass("Пароль: ")
+    if getpass.getpass("Ещё раз: ") != first:
+        raise SystemExit("Пароли не совпали.")
+    return first
+
+
+async def _set_password(pool, name: str, password: str) -> str:
+    from atlas.humans import set_password
+
+    human = await set_password(pool, name, password)
+    return f"password set for {human.name}; their web sessions are closed"
+
+
+async def _human(connection, name: str):
+    from atlas.core.errors import NotFound
+    from atlas.humans import Human
+
+    row = await connection.fetchrow("SELECT id, name FROM humans WHERE name = $1 AND NOT system", name)
+    if row is None:
+        raise NotFound(f"Человека «{name}» нет. Завести: atlas add-human {name}.")
+    return Human(row["id"], row["name"])
+
+
+async def _add_project(pool, key: str, name: str, owner: str | None) -> str:
     from atlas.core import transaction
     from atlas.core.projects import create_project
 
     async with transaction(pool) as connection:
-        project = await create_project(connection, key, name)
-    return f"project {project.key}: {project.name}"
+        human = await _human(connection, owner) if owner else None
+        project = await create_project(connection, key, name, owner=human)
+    who = f", owner {human.name}" if human else "; no members yet: atlas add-member"
+    return f"project {project.key}: {project.name}{who}"
+
+
+async def _add_member(pool, project_key: str, name: str, role: str) -> str:
+    from atlas.core import transaction
+    from atlas.core.members import add_member
+    from atlas.core.projects import project_by_key
+
+    async with transaction(pool) as connection:
+        project = await project_by_key(connection, project_key)
+        await add_member(connection, project, await _human(connection, name), role)
+    return f"{name} is {role} of {project.key}"
 
 
 async def _add_repo(pool, project_key: str, name: str, url: str, branch: str) -> str:

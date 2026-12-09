@@ -36,7 +36,7 @@ class World:
 async def make_world(pool: asyncpg.Pool) -> World:
     human, _ = await create_human(pool, "owner")
     async with transaction(pool) as connection:
-        project = await create_project(connection, "LF", "Looma Float")
+        project = await create_project(connection, "LF", "Looma Float", owner=human)
         await add_area(connection, project, "orchestrator", "looma", ["orchestrator/**"])
         await add_area(connection, project, "web", "looma", ["web/**"])
         key, coordinator = await start_session(connection, human, "coordinator", project="LF")

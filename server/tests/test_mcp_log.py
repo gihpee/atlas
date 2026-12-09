@@ -33,9 +33,9 @@ def refusals(caplog: pytest.LogCaptureFixture) -> list[str]:
 
 
 async def access_key(pool: asyncpg.Pool) -> str:
-    _, key = await create_human(pool, "Анна")
+    human, key = await create_human(pool, "Анна")
     async with transaction(pool) as connection:
-        await create_project(connection, "LF", "Looma Float")
+        await create_project(connection, "LF", "Looma Float", owner=human)
     return key
 
 

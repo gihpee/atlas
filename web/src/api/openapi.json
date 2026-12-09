@@ -1,6 +1,86 @@
 {
   "components": {
     "schemas": {
+      "AreaInput": {
+        "properties": {
+          "paths": {
+            "description": "Пути в репозитории, например orchestrator/**.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "title": "AreaInput",
+        "type": "object"
+      },
+      "AreaView": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo"
+          }
+        },
+        "required": [
+          "name",
+          "repo",
+          "paths"
+        ],
+        "title": "AreaView",
+        "type": "object"
+      },
+      "AuthConfig": {
+        "properties": {
+          "signup": {
+            "description": "open — регистрируется кто угодно, invite — по приглашению, off — регистрации нет.",
+            "enum": [
+              "open",
+              "invite",
+              "off"
+            ],
+            "title": "Signup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signup"
+        ],
+        "title": "AuthConfig",
+        "type": "object"
+      },
       "Board": {
         "properties": {
           "cancelled": {
@@ -731,16 +811,157 @@
         "title": "Hit",
         "type": "object"
       },
-      "LoginInput": {
+      "InviteInput": {
         "properties": {
-          "key": {
-            "description": "Ключ доступа Atlas.",
-            "title": "Key",
+          "role": {
+            "default": "member",
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "title": "InviteInput",
+        "type": "object"
+      },
+      "InvitePreview": {
+        "properties": {
+          "invited_by": {
+            "title": "Invited By",
+            "type": "string"
+          },
+          "project_key": {
+            "title": "Project Key",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
             "type": "string"
           }
         },
         "required": [
-          "key"
+          "project_key",
+          "project_name",
+          "role",
+          "invited_by"
+        ],
+        "title": "InvitePreview",
+        "type": "object"
+      },
+      "InviteView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "created_by",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "InviteView",
+        "type": "object"
+      },
+      "KeyInput": {
+        "properties": {
+          "name": {
+            "description": "Имя ключа, обычно машина: «ноутбук», «сервер сборки».",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "KeyInput",
+        "type": "object"
+      },
+      "KeyView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "KeyView",
+        "type": "object"
+      },
+      "LoginInput": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "password"
         ],
         "title": "LoginInput",
         "type": "object"
@@ -766,6 +987,34 @@
         "title": "Me",
         "type": "object"
       },
+      "MemberView": {
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "added_at"
+        ],
+        "title": "MemberView",
+        "type": "object"
+      },
       "Month": {
         "properties": {
           "events": {
@@ -782,6 +1031,61 @@
           "events"
         ],
         "title": "Month",
+        "type": "object"
+      },
+      "NewInvite": {
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/InviteView"
+          },
+          "token": {
+            "description": "Токен ссылки #/invite/<токен>; показывается один раз.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite",
+          "token"
+        ],
+        "title": "NewInvite",
+        "type": "object"
+      },
+      "NewKey": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/KeyView"
+          },
+          "secret": {
+            "description": "Сам ключ; показывается один раз.",
+            "title": "Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "secret"
+        ],
+        "title": "NewKey",
+        "type": "object"
+      },
+      "NewProject": {
+        "properties": {
+          "key": {
+            "description": "2–10 заглавных латинских букв и цифр, например LF; стоит в номерах задач LF-42.",
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "NewProject",
         "type": "object"
       },
       "OptionInput": {
@@ -810,6 +1114,85 @@
         "title": "OptionInput",
         "type": "object"
       },
+      "PasswordInput": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "new": {
+            "title": "New",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "new"
+        ],
+        "title": "PasswordInput",
+        "type": "object"
+      },
+      "ProjectSettings": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaView"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "invites": {
+            "description": "Неиспользованные приглашения; видит только владелец.",
+            "items": {
+              "$ref": "#/components/schemas/InviteView"
+            },
+            "title": "Invites",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberView"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repos": {
+            "description": "Репозитории заводит администратор сервера (CLI), DESIGN.md, раздел 14.7.",
+            "items": {
+              "$ref": "#/components/schemas/RepoView"
+            },
+            "title": "Repos",
+            "type": "array"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "role",
+          "members",
+          "invites",
+          "areas",
+          "repos"
+        ],
+        "title": "ProjectSettings",
+        "type": "object"
+      },
       "ProjectView": {
         "properties": {
           "key": {
@@ -819,11 +1202,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
           }
         },
         "required": [
           "key",
-          "name"
+          "name",
+          "role"
         ],
         "title": "ProjectView",
         "type": "object"
@@ -853,6 +1245,60 @@
           "ref"
         ],
         "title": "ReadItem",
+        "type": "object"
+      },
+      "RegisterInput": {
+        "properties": {
+          "invite": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Токен приглашения: человек сразу становится участником проекта.",
+            "title": "Invite"
+          },
+          "name": {
+            "description": "2–32 строчные латинские буквы, цифры, «-» и «_».",
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "password"
+        ],
+        "title": "RegisterInput",
+        "type": "object"
+      },
+      "RepoView": {
+        "properties": {
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "default_branch"
+        ],
+        "title": "RepoView",
         "type": "object"
       },
       "ReportView": {
@@ -975,6 +1421,23 @@
           "created_at"
         ],
         "title": "ReviewView",
+        "type": "object"
+      },
+      "RoleInput": {
+        "properties": {
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleInput",
         "type": "object"
       },
       "SectionVersionView": {
@@ -1439,6 +1902,19 @@
         "title": "TaskView",
         "type": "object"
       },
+      "TokenInput": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenInput",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1487,6 +1963,24 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/auth": {
+      "get": {
+        "operationId": "auth_config_api_auth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Config"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -1507,6 +2001,173 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/invites/accept": {
+      "post": {
+        "operationId": "invite_accept_api_invites_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Accept"
+      }
+    },
+    "/api/invites/preview": {
+      "post": {
+        "description": "Куда зовёт приглашение; без входа, чтобы показать его на странице регистрации.",
+        "operationId": "invite_preview_api_invites_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Preview"
+      }
+    },
+    "/api/keys": {
+      "get": {
+        "operationId": "keys_api_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/KeyView"
+                  },
+                  "title": "Response Keys Api Keys Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Keys"
+      },
+      "post": {
+        "operationId": "new_key_api_keys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewKey"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Key"
+      }
+    },
+    "/api/keys/{key_id}": {
+      "delete": {
+        "operationId": "delete_key_api_keys__key_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key_id",
+            "required": true,
+            "schema": {
+              "title": "Key Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Key"
       }
     },
     "/api/login": {
@@ -1558,6 +2219,18 @@
         "summary": "Logout"
       }
     },
+    "/api/logout-all": {
+      "post": {
+        "description": "Закрывает все веб-сессии человека, включая текущую.",
+        "operationId": "logout_all_api_logout_all_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout All"
+      }
+    },
     "/api/me": {
       "get": {
         "operationId": "me_api_me_get",
@@ -1574,6 +2247,173 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/api/password": {
+      "post": {
+        "description": "Смена пароля; остальные веб-сессии человека закрываются.",
+        "operationId": "password_api_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Password"
+      }
+    },
+    "/api/projects": {
+      "post": {
+        "operationId": "new_project_api_projects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Project"
+      }
+    },
+    "/api/projects/{key}/areas/{name}": {
+      "delete": {
+        "operationId": "area_remove_api_projects__key__areas__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Area Remove"
+      },
+      "put": {
+        "operationId": "area_save_api_projects__key__areas__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Area Save"
       }
     },
     "/api/projects/{key}/board": {
@@ -2008,6 +2848,96 @@
         "summary": "History"
       }
     },
+    "/api/projects/{key}/invites": {
+      "post": {
+        "operationId": "new_invite_api_projects__key__invites_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewInvite"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Invite"
+      }
+    },
+    "/api/projects/{key}/invites/{invite_id}": {
+      "delete": {
+        "operationId": "invite_revoke_api_projects__key__invites__invite_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "title": "Invite Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite Revoke"
+      }
+    },
     "/api/projects/{key}/journal": {
       "get": {
         "operationId": "journal_month_api_projects__key__journal_get",
@@ -2104,6 +3034,104 @@
         "summary": "Journal Months"
       }
     },
+    "/api/projects/{key}/members/{name}": {
+      "delete": {
+        "description": "Владелец убирает участника; участник выходит из проекта сам.",
+        "operationId": "member_remove_api_projects__key__members__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Member Remove"
+      },
+      "put": {
+        "operationId": "member_role_api_projects__key__members__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Member Role"
+      }
+    },
     "/api/projects/{key}/search": {
       "get": {
         "operationId": "find_api_projects__key__search_get",
@@ -2157,6 +3185,45 @@
         "summary": "Find"
       }
     },
+    "/api/projects/{key}/settings": {
+      "get": {
+        "operationId": "project_settings_api_projects__key__settings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Settings"
+      }
+    },
     "/api/projects/{key}/tasks/{number}": {
       "get": {
         "operationId": "task_page_api_projects__key__tasks__number__get",
@@ -2203,6 +3270,44 @@
           }
         },
         "summary": "Task Page"
+      }
+    },
+    "/api/register": {
+      "post": {
+        "operationId": "register_human_api_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Human"
       }
     }
   }

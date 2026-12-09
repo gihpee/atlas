@@ -19,6 +19,7 @@ from atlas.humans import create_human
 
 from .conftest import RunningServer
 from .core_fixtures import World
+from .web_fixtures import PASSWORD, join, register
 
 SCHEMA = Path(__file__).parents[2] / "web/src/api/openapi.json"
 
@@ -33,32 +34,45 @@ async def run(world: World, function, *args, **kwargs):
 
 
 @asynccontextmanager
-async def owner_client(server: RunningServer, world: World) -> AsyncIterator[httpx2.AsyncClient]:
-    _, key = await create_human(world.pool, "boss")
+async def owner_client(server: RunningServer, world: World, role: str = "owner") -> AsyncIterator[httpx2.AsyncClient]:
     async with httpx2.AsyncClient(base_url=server.url) as http:
-        response = await http.post("/api/login", json={"key": key})
-        assert response.status_code == 200, response.text
+        await register(http, "boss")
+        await join(world.pool, world.project, "boss", role)
         yield http
 
 
 async def test_login(server: RunningServer, world: World) -> None:
     async with httpx2.AsyncClient(base_url=server.url) as http:
         assert (await http.get("/api/me")).status_code == 401
-        response = await http.post("/api/login", json={"key": "atlas_wrong"})
+        response = await http.post("/api/login", json={"name": "boss", "password": PASSWORD})
         assert response.status_code == 401
-        assert response.json()["message"] == "Ключ не подошёл."
+        assert response.json()["message"] == "Имя или пароль не подошли."
 
     async with owner_client(server, world) as http:
         me = await http.get("/api/me")
-        assert me.json() == {"human": "boss", "projects": [{"key": "LF", "name": "Looma Float"}]}
+        assert me.json() == {"human": "boss", "projects": [{"key": "LF", "name": "Looma Float", "role": "owner"}]}
         assert (await http.post("/api/logout")).status_code == 204
         assert (await http.get("/api/me")).status_code == 401
+        wrong = await http.post("/api/login", json={"name": "boss", "password": "not it at all"})
+        assert wrong.status_code == 401
+        again = await http.post("/api/login", json={"name": "BOSS", "password": PASSWORD})
+        assert again.status_code == 200, again.text
+        assert (await http.get("/api/me")).json()["human"] == "boss"
+
+
+async def test_access_key_does_not_open_web(server: RunningServer, world: World) -> None:
+    """Ключ доступа только для MCP: ни как пароль человека без пароля, ни как пароль вообще."""
+    _, key = await create_human(world.pool, "keyholder")
+    async with httpx2.AsyncClient(base_url=server.url) as http:
+        for name in ("keyholder", "owner"):
+            response = await http.post("/api/login", json={"name": name, "password": key})
+            assert response.status_code == 401
+        assert (await http.post("/api/login", json={"key": key})).status_code == 422
 
 
 async def test_cookie_flags(server: RunningServer, world: World) -> None:
-    _, key = await create_human(world.pool, "boss")
     async with httpx2.AsyncClient(base_url=server.url) as http:
-        response = await http.post("/api/login", json={"key": key})
+        response = await register(http, "boss")
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "path=/api" in cookie
 
@@ -146,7 +160,7 @@ async def test_docs_journal_deferred_search(server: RunningServer, world: World)
         months = (await http.get("/api/projects/LF/journal/months")).json()
         assert len(months) == 1 and months[0]["events"] >= 3
         events = (await http.get("/api/projects/LF/journal", params={"month": months[0]["month"]})).json()
-        assert [e["type"] for e in events][-3:] == ["doc.created", "section.edited", "deferred.created"]
+        assert [e["type"] for e in events][-4:] == ["doc.created", "section.edited", "deferred.created", "member.joined"]
         assert (await http.get("/api/projects/LF/journal", params={"month": "1999-01"})).json() == []
         assert (await http.get("/api/projects/LF/journal", params={"month": "2026-13"})).status_code == 400
 

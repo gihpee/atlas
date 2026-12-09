@@ -11,6 +11,7 @@ import os
 import secrets
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import Any
 
 import asyncpg
 import pytest
@@ -47,6 +48,9 @@ async def pool(database_url: str) -> AsyncIterator[asyncpg.Pool]:
 
 @pytest.fixture(autouse=True)
 async def clean(pool: asyncpg.Pool) -> AsyncIterator[None]:
+    from atlas.web_auth import reset_limits
+
+    reset_limits()
     yield
     tables = await pool.fetch(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'"
@@ -60,6 +64,7 @@ async def clean(pool: asyncpg.Pool) -> AsyncIterator[None]:
 class RunningServer:
     url: str
     github: FakeGitHub
+    app: Any = None
 
 
 @pytest.fixture(scope="session")
@@ -76,7 +81,9 @@ def github(session_github: FakeGitHub) -> FakeGitHub:
 @pytest.fixture(scope="session")
 async def server(database_url: str, session_github: FakeGitHub) -> AsyncIterator[RunningServer]:
     """Сервис на случайном порту, в том же цикле событий, что и тесты."""
-    settings = Settings(database_url=database_url, github_webhook_secret=WEBHOOK_SECRET, cookie_secure=False)
+    settings = Settings(
+        database_url=database_url, github_webhook_secret=WEBHOOK_SECRET, cookie_secure=False, signup="open"
+    )
     app = create_app(settings, github=session_github)
     instance = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
     task = asyncio.create_task(instance.serve())
@@ -85,7 +92,7 @@ async def server(database_url: str, session_github: FakeGitHub) -> AsyncIterator
             task.result()
         await asyncio.sleep(0.01)
     port = instance.servers[0].sockets[0].getsockname()[1]
-    yield RunningServer(url=f"http://127.0.0.1:{port}", github=session_github)
+    yield RunningServer(url=f"http://127.0.0.1:{port}", github=session_github, app=app)
     instance.should_exit = True
     await task
 

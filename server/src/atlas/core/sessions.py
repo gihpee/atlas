@@ -7,7 +7,7 @@ from datetime import datetime
 
 from atlas.core.actor import AGENT_ROLES, Actor, Project, Role
 from atlas.core.errors import Invalid, NotFound, SessionRequired
-from atlas.core.projects import project_by_key
+from atlas.core.projects import project_for
 from atlas.core.refs import Kind, parse_kind, task
 from atlas.core.store import Connection, record_event
 from atlas.humans import Human, key_digest
@@ -46,14 +46,14 @@ async def start_session(
             raise Invalid("Координатор не привязан к задаче: task не указывается.")
         if not project:
             raise Invalid("Координатору нужен project — ключ проекта, например LF.")
-        project_obj = await project_by_key(connection, project)
+        project_obj, member_role = await project_for(connection, human, project)
     else:
         if not task_ref:
             raise Invalid(f"Роли {agent_role.value} нужна task — задача, например LF-42.")
         ref = parse_kind(task_ref, Kind.TASK)
         if project and project != ref.project:
             raise Invalid(f"Задача {ref} не из проекта {project}.")
-        project_obj = await project_by_key(connection, ref.project)
+        project_obj, member_role = await project_for(connection, human, ref.project)
         number = ref.number
 
     key = SESSION_PREFIX + secrets.token_urlsafe(16)
@@ -66,7 +66,7 @@ async def start_session(
         number,
         key_digest(key),
     )
-    actor = Actor(human, project_obj, agent_role, session_id, number)
+    actor = Actor(human, project_obj, agent_role, session_id, number, is_owner=member_role == "owner")
 
     if number is not None:
         await _join_task(connection, actor, number)
@@ -99,20 +99,24 @@ async def _join_task(connection: Connection, actor: Actor, number: int) -> None:
 
 
 async def resolve_session(connection: Connection, human: Human, key: str | None) -> Actor:
-    """Находит сессию по ключу и отмечает обращение."""
+    """Находит сессию по ключу и отмечает обращение.
+
+    Сессия действует, пока человек участник проекта: убранный из проекта теряет и открытые сессии.
+    """
     if not key:
         raise SessionRequired(f"Нужен параметр session — ключ сессии. {START_HINT}")
     row = await connection.fetchrow(
-        "UPDATE sessions s SET last_seen_at = now() FROM projects p"
-        " WHERE p.id = s.project_id AND s.key_hash = $1 AND s.human_id = $2"
-        " RETURNING s.id, s.role, s.task_number, p.id AS project_id, p.key, p.name, p.context_budget",
+        "UPDATE sessions s SET last_seen_at = now() FROM projects p, project_members m"
+        " WHERE p.id = s.project_id AND m.project_id = s.project_id AND m.human_id = s.human_id"
+        " AND s.key_hash = $1 AND s.human_id = $2"
+        " RETURNING s.id, s.role, s.task_number, p.id AS project_id, p.key, p.name, p.context_budget, m.role AS member_role",
         key_digest(key),
         human.id,
     )
     if row is None:
         raise SessionRequired(f"Ключ сессии не найден. {START_HINT}")
     project = Project(row["project_id"], row["key"], row["name"], row["context_budget"])
-    return Actor(human, project, Role(row["role"]), row["id"], row["task_number"])
+    return Actor(human, project, Role(row["role"]), row["id"], row["task_number"], is_owner=row["member_role"] == "owner")
 
 
 async def previous_coordinator_seen(connection: Connection, actor: Actor) -> datetime | None:
