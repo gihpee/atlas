@@ -1,6 +1,6 @@
 {
   "name": "atlas",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Подключение к Atlas и инструкции для координатора, исполнителя и проверяющего",
   "author": { "name": "gihpee" },
   "repository": "https://github.com/gihpee/atlas",
@@ -14,7 +14,7 @@
     "key": {
       "type": "string",
       "title": "Ключ доступа Atlas",
-      "description": "Ключ, который выдаёт команда atlas add-human",
+      "description": "Ключ из раздела «Аккаунт» в вебе Atlas: «Выпустить ключ»",
       "sensitive": true,
       "required": true
     }
