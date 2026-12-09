@@ -1,12 +1,15 @@
-"""Сервис для теста Playwright: отдельная база, пройденный цикл задачи, известный ключ владельца.
+"""Сервис для теста Playwright: отдельная база, пройденный цикл задачи, известные имя и пароль владельца.
 
-    uv run python -m tests.e2e_serve --port 8765 --key-file ../web/e2e/.key
+Регистрация открыта (ATLAS_SIGNUP=open): тесты заводят новых людей через интерфейс.
+
+    uv run python -m tests.e2e_serve --port 8765 --credentials-file ../web/e2e/.owner
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import secrets
 import signal
@@ -25,18 +28,20 @@ from atlas.core.projects import add_area, create_project
 from atlas.core.sessions import start_session
 from atlas.core.tasks import FindingInput, ReportInput, ReviewInput, StepInput, TaskInput, move_task, save_task, submit_report, submit_review, update_step
 from atlas.db import create_pool, migrate
-from atlas.humans import create_human
+from atlas.humans import create_human, set_password
 
 ADMIN_URL = os.environ.get("ATLAS_TEST_DATABASE_URL", "postgresql://atlas:atlas@127.0.0.1:55432/atlas")
 
 
-async def seed(url: str) -> str:
+async def seed(url: str) -> dict[str, str]:
     pool = await create_pool(url)
     try:
         await migrate(pool)
-        human, key = await create_human(pool, "owner")
+        human, _ = await create_human(pool, "owner")
+        password = secrets.token_urlsafe(12)
+        await set_password(pool, "owner", password)
         async with transaction(pool) as c:
-            project = await create_project(c, "LF", "Looma Float")
+            project = await create_project(c, "LF", "Looma Float", owner=human)
             await add_area(c, project, "orchestrator", None, ["orchestrator/**"])
             _, coordinator = await start_session(c, human, "coordinator", project="LF")
             basis = await propose_decision(c, coordinator, DecisionInput(title="Коммиты", question="Как писать коммиты?", choice="conventional commits"))
@@ -70,12 +75,12 @@ async def seed(url: str) -> str:
             await submit_review(c, reviewer, task.ref, ReviewInput(round=2, kind="code", verdict="accept", summary="Хорошо."))
             question = {"title": "Ведущий узел", "question": "Ранг 0 всегда на ведущем узле?", "choice": "да, ранг 0 на ведущем"}
             await triage(c, coordinator, "LF-F-1", "decision", payload=question)
-        return key
+        return {"name": "owner", "password": password}
     finally:
         await pool.close()
 
 
-async def main(port: int, key_file: Path) -> None:
+async def main(port: int, credentials_file: Path) -> None:
     name = f"atlas_e2e_{secrets.token_hex(4)}"
     admin = await asyncpg.connect(ADMIN_URL)
     # Базы прогонов, которые остановили без уборки.
@@ -84,15 +89,15 @@ async def main(port: int, key_file: Path) -> None:
     await admin.execute(f'CREATE DATABASE "{name}"')
     url = ADMIN_URL.rsplit("/", 1)[0] + "/" + name
     try:
-        key_file.parent.mkdir(parents=True, exist_ok=True)
-        key_file.write_text(await seed(url))
-        app = create_app(Settings(database_url=url, cookie_secure=False))
+        credentials_file.parent.mkdir(parents=True, exist_ok=True)
+        credentials_file.write_text(json.dumps(await seed(url)))
+        app = create_app(Settings(database_url=url, cookie_secure=False, signup="open"))
         # uvicorn после остановки по сигналу повторяет сигнал прежнему обработчику;
         # пустой обработчик не даёт процессу завершиться раньше уборки ниже.
         signal.signal(signal.SIGTERM, lambda *_: None)
         await uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")).serve()
     finally:
-        key_file.unlink(missing_ok=True)
+        credentials_file.unlink(missing_ok=True)
         await admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
         await admin.close()
 
@@ -100,6 +105,6 @@ async def main(port: int, key_file: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--key-file", type=Path, required=True)
+    parser.add_argument("--credentials-file", type=Path, required=True)
     args = parser.parse_args()
-    asyncio.run(main(args.port, args.key_file))
+    asyncio.run(main(args.port, args.credentials_file))

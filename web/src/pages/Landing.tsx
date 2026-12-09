@@ -18,15 +18,17 @@ import { proportional, Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TopNav, TopNavItem } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
-import type { TaskCard } from "../api/client";
+import { api, type TaskCard } from "../api/client";
 import { Brand } from "../App";
 import { StatusGlyph } from "../components/common";
+import { useLoad } from "../load";
 import { MarkGlyph, RoundGlyph } from "../components/glyphs";
 import { href } from "../router";
 import { BoardColumns, type Columns } from "./Board";
 
 const INSTALL = "/plugin install atlas --marketplace gihpee/atlas";
 const LOGIN = href({ page: "login" });
+const REGISTER = href({ page: "register" });
 
 const card = (ref: string, title: string, round: number, areas: string, blocked?: string): TaskCard => ({
   ref,
@@ -81,19 +83,30 @@ const PACKS: Pack[] = [
   { what: "Коммиты задачи", coordinator: "", executor: "", reviewer: yes },
 ];
 
-const STEPS = [
-  {
-    title: "Сервер и ключ",
-    code: "docker compose -f deploy/compose.yaml \\\n  --env-file deploy/.env up -d --build\natlas add-human <имя>",
-    note: "Ключ показывается один раз. Потерян — atlas reissue-key <имя>.",
-  },
-  { title: "Плагин в Claude Code", code: INSTALL, note: "Плагин спросит адрес Atlas и ключ доступа." },
-  {
-    title: "Роль сессии",
-    code: "/atlas:coordinator LF\n/atlas:executor LF-42\n/atlas:reviewer LF-42",
-    note: "Первое сообщение исполнителю: «Ты исполнитель задачи LF-42 в Atlas. Начни с /atlas:executor LF-42.»",
-  },
-];
+type Step = { title: string; code?: string; note: string };
+
+/** Шаги подключения: на открытом сервисе аккаунт и ключ заводятся в вебе, иначе их выдаёт администратор. */
+function steps(canRegister: boolean): Step[] {
+  const origin = window.location.origin;
+  return [
+    canRegister
+      ? {
+          title: "Аккаунт и ключ",
+          note: "Регистрация, проект, ключ в разделе «Аккаунт». Ключ показывается один раз, потерянный отзывается там же.",
+        }
+      : {
+          title: "Аккаунт и ключ",
+          code: "atlas add-human <имя>\natlas set-password <имя>",
+          note: "Аккаунт заводит администратор сервера, ключи человек выпускает сам в разделе «Аккаунт».",
+        },
+    { title: "Плагин в Claude Code", code: INSTALL, note: `Плагин спросит адрес Atlas — ${origin} — и ключ.` },
+    {
+      title: "Роль сессии",
+      code: "/atlas:coordinator LF\n/atlas:executor LF-42\n/atlas:reviewer LF-42",
+      note: "Первое сообщение исполнителю: «Ты исполнитель задачи LF-42 в Atlas. Начни с /atlas:executor LF-42.»",
+    },
+  ];
+}
 
 /** Колонка текста лендинга: ширина ограничена, поля растут на широком экране. */
 function Wrap({ children, gap = 6 }: { children: ReactNode; gap?: 4 | 6 | 8 | 10 }) {
@@ -144,7 +157,7 @@ function RouteLine() {
   );
 }
 
-function Hero() {
+function Hero({ canRegister }: { canRegister: boolean }) {
   return (
     <Wrap>
       <Pair
@@ -159,7 +172,10 @@ function Hero() {
           <VStack gap={4}>
             <Text size="lg">Задачи, решения, отложенное и документы приходят из сессий Claude Code по MCP.</Text>
             <CodeBlock code={INSTALL} hasLanguageLabel={false} width="100%" size="sm" />
-            <Link href="#connect">Что нужно на сервере</Link>
+            <HStack gap={4} vAlign="center" wrap="wrap">
+              {canRegister && <Button variant="primary" label="Зарегистрироваться" href={REGISTER} />}
+              <Link href="#connect">Как подключить</Link>
+            </HStack>
           </VStack>
         }
       />
@@ -336,7 +352,7 @@ function Context() {
   );
 }
 
-function Connect() {
+function Connect({ canRegister }: { canRegister: boolean }) {
   return (
     <Section variant="map" padding={0} paddingBlock={10} dividers={["top"]}>
       <Wrap>
@@ -349,15 +365,18 @@ function Connect() {
               </Heading>
               <Card padding={4}>
                 <Text>
-                  Atlas ставится на ваш сервер через Docker Compose. Ключ доступа выдаёт команда atlas add-human; плагин хранит его
-                  как секрет, в файлы проекта он не попадает.
+                  {canRegister
+                    ? "Аккаунт, проекты, участники и ключи заводятся здесь, в вебе."
+                    : "Аккаунт на этом сервере заводит администратор."}{" "}
+                  Плагин хранит ключ как секрет, в файлы проекта он не попадает. Свой Atlas ставится на ваш сервер через Docker
+                  Compose из репозитория.
                 </Text>
               </Card>
             </VStack>
           }
           end={
             <VStack as="ol" gap={4} aria-label="Шаги подключения">
-              {STEPS.map((step, index) => (
+              {steps(canRegister).map((step, index) => (
                 <VStack as="li" key={step.title}>
                   <Card variant="ink" padding={5}>
                     <VStack gap={3}>
@@ -367,7 +386,7 @@ function Connect() {
                         </Text>
                         <Heading level={3}>{step.title}</Heading>
                       </HStack>
-                      <CodeBlock code={step.code} hasLanguageLabel={false} width="100%" size="sm" />
+                      {step.code && <CodeBlock code={step.code} hasLanguageLabel={false} width="100%" size="sm" />}
                       <Text size="sm" color="secondary">
                         {step.note}
                       </Text>
@@ -383,7 +402,7 @@ function Connect() {
   );
 }
 
-function Footer() {
+function Footer({ canRegister }: { canRegister: boolean }) {
   return (
     <VStack as="footer">
       <Divider variant="strong" />
@@ -399,6 +418,7 @@ function Footer() {
             <StackItem size="fill">
               <HStack gap={6} hAlign="end" wrap="wrap">
                 <Link href="https://github.com/gihpee/atlas">Исходники на GitHub</Link>
+                {canRegister && <Link href={REGISTER}>Регистрация</Link>}
                 <Link href={LOGIN}>Войти</Link>
               </HStack>
             </StackItem>
@@ -410,6 +430,8 @@ function Footer() {
 }
 
 export function Landing() {
+  const auth = useLoad(() => api.auth(), []);
+  const canRegister = auth.data?.signup === "open";
   return (
     <AppShell
       height="auto"
@@ -426,20 +448,25 @@ export function Landing() {
               <TopNavItem label="Подключение" href="#connect" />
             </>
           }
-          endContent={<Button label="Войти" href={LOGIN} />}
+          endContent={
+            <HStack gap={2} vAlign="center">
+              {canRegister && <Button variant="primary" label="Регистрация" href={REGISTER} />}
+              <Button label="Войти" href={LOGIN} />
+            </HStack>
+          }
         />
       }
     >
       <VStack gap={10} paddingBlockStart={10}>
-        <Hero />
+        <Hero canRegister={canRegister} />
         <BoardStrip />
         <Roles />
         <Decisions />
         <Commits />
         <Context />
         <VStack>
-          <Connect />
-          <Footer />
+          <Connect canRegister={canRegister} />
+          <Footer canRegister={canRegister} />
         </VStack>
       </VStack>
     </AppShell>

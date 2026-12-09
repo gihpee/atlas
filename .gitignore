@@ -18,7 +18,7 @@ __pycache__/
 node_modules/
 web/dist/
 
-# Ключ владельца для теста Playwright
-web/e2e/.key
+# Имя и пароль владельца для теста Playwright
+web/e2e/.owner
 web/test-results
 web/playwright-report

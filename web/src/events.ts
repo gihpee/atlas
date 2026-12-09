@@ -23,7 +23,12 @@ const TYPES: Record<string, string> = {
   "finding.triaged": "находка разобрана",
   "commit.linked": "коммит связан",
   "deploy.recorded": "выкатка",
+  "member.joined": "в проекте",
+  "member.role_changed": "роль",
+  "member.removed": "убран из проекта",
 };
+
+const ROLE: Record<string, string> = { owner: "владелец", member: "участник" };
 
 const status = (value: unknown) => STATUS_TEXT[String(value)] ?? String(value);
 
@@ -48,6 +53,11 @@ export function eventText(event: Event): string {
       return `${label} → ${data.resolution}`;
     case "commit.linked":
       return `${label}: ${data.repo}@${String(data.sha).slice(0, 10)}`;
+    case "member.joined":
+    case "member.role_changed":
+      return `${label}: ${data.name}, ${ROLE[String(data.role)] ?? data.role}`;
+    case "member.removed":
+      return `${data.name} ${label}`;
     case "deploy.recorded":
       return `${label} ${data.repo}@${String(data.sha).slice(0, 10)} на ${data.env}`;
     default:

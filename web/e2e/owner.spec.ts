@@ -3,12 +3,13 @@ import { expect, test } from "@playwright/test";
 
 // Владелец проходит цикл задачи, засеянный e2e_serve, и фиксирует решение по вопросу исполнителя.
 test("владелец прослеживает цикл задачи и фиксирует решение", async ({ page }) => {
-  const key = readFileSync(new URL("./.key", import.meta.url), "utf8");
+  const owner = JSON.parse(readFileSync(new URL("./.owner", import.meta.url), "utf8"));
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Карта проекта, которую ведут агенты" })).toBeVisible();
   await page.getByRole("button", { name: "Войти" }).or(page.getByRole("link", { name: "Войти" })).first().click();
-  await page.getByLabel("Ключ доступа").fill(key);
+  await page.getByLabel("Имя").fill(owner.name);
+  await page.getByLabel("Пароль").fill(owner.password);
   await page.getByRole("button", { name: "Войти" }).click();
 
   const accepted = page.getByRole("region", { name: "Принята" });

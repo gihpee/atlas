@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 export type Route =
   | { page: "home" }
   | { page: "login" }
+  | { page: "register" }
+  | { page: "projects" }
+  | { page: "account" }
+  | { page: "invite"; token: string }
+  | { page: "settings"; project: string }
   | { page: "board"; project: string }
   | { page: "task"; project: string; number: number }
   | { page: "decisions"; project: string }
@@ -17,7 +22,12 @@ export function parse(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const [project, page, ...rest] = path.split("/").map(decodeURIComponent);
   if (!project) return { page: "home" };
+  // Ключи проектов — заглавные буквы, поэтому строчные слова не пересекаются с проектами.
   if (project === "login" && !page) return { page: "login" };
+  if (project === "register" && !page) return { page: "register" };
+  if (project === "projects" && !page) return { page: "projects" };
+  if (project === "account" && !page) return { page: "account" };
+  if (project === "invite" && page) return { page: "invite", token: page };
   switch (page) {
     case "tasks":
       return { page: "task", project, number: Number(rest[0]) };
@@ -29,6 +39,8 @@ export function parse(hash: string): Route {
       return { page: "journal", project, month: rest[0] };
     case "deferred":
       return { page: "deferred", project };
+    case "settings":
+      return { page: "settings", project };
     case "search":
       return { page: "search", project, query: new URLSearchParams(query).get("q") ?? "" };
     default:
@@ -41,7 +53,12 @@ export function href(route: Route): string {
     case "home":
       return "#/";
     case "login":
-      return "#/login";
+    case "register":
+    case "projects":
+    case "account":
+      return `#/${route.page}`;
+    case "invite":
+      return `#/invite/${encodeURIComponent(route.token)}`;
     case "board":
       return `#/${route.project}`;
     case "task":

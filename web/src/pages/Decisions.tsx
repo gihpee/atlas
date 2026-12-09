@@ -106,7 +106,17 @@ function Answer({ project, decision, onDone }: { project: string; decision: Deci
   );
 }
 
-function Proposed({ project, decision, onDone }: { project: string; decision: Decision; onDone: () => void }) {
+function Proposed({
+  project,
+  decision,
+  canDecide,
+  onDone,
+}: {
+  project: string;
+  decision: Decision;
+  canDecide: boolean;
+  onDone: () => void;
+}) {
   const isNarrow = useMediaQuery("(max-width: 1023px)");
   const question = (
     <VStack gap={3}>
@@ -139,7 +149,13 @@ function Proposed({ project, decision, onDone }: { project: string; decision: De
       )}
     </VStack>
   );
-  const answer = <Answer project={project} decision={decision} onDone={onDone} />;
+  const answer = canDecide ? (
+    <Answer project={project} decision={decision} onDone={onDone} />
+  ) : (
+    <Section variant="muted" padding={5}>
+      <Text color="secondary">Решение фиксирует владелец проекта.</Text>
+    </Section>
+  );
   return (
     <Card padding={6} variant="task">
       <VStack as="article" aria-label={decision.ref}>
@@ -205,7 +221,8 @@ function Resolved({ project, decision, isRecent }: { project: string; decision: 
   );
 }
 
-export function DecisionsPage({ project }: { project: string }) {
+/** `canDecide` — человек владелец проекта: участник видит очередь, но не отвечает. */
+export function DecisionsPage({ project, canDecide = true }: { project: string; canDecide?: boolean }) {
   const proposed = useLoad(() => api.decisions(project, ["proposed"]), [project]);
   const resolved = useLoad(() => api.decisions(project, ["accepted", "rejected", "superseded"]), [project]);
   const reload = () => {
@@ -224,7 +241,7 @@ export function DecisionsPage({ project }: { project: string }) {
             items.length ? (
               <VStack gap={6}>
                 {items.map((d) => (
-                  <Proposed key={d.ref} project={project} decision={d} onDone={reload} />
+                  <Proposed key={d.ref} project={project} decision={d} canDecide={canDecide} onDone={reload} />
                 ))}
               </VStack>
             ) : (

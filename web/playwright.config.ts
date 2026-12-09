@@ -6,6 +6,8 @@ const WEB_PORT = 5199;
 
 export default defineConfig({
   testDir: "e2e",
+  // Тесты делят одну засеянную базу: по одному, чтобы не мешать друг другу.
+  workers: 1,
   use: { baseURL: `http://localhost:${WEB_PORT}`, trace: "retain-on-failure" },
   projects: [
     {
@@ -19,7 +21,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `exec .venv/bin/python -m tests.e2e_serve --port ${API_PORT} --key-file ../web/e2e/.key`,
+      command: `exec .venv/bin/python -m tests.e2e_serve --port ${API_PORT} --credentials-file ../web/e2e/.owner`,
       cwd: "../server",
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       timeout: 60_000,
